@@ -13,7 +13,12 @@ from datetime import date, datetime
 from pathlib import Path
 
 from koreader_ecosystem.backup import _running_process_names
-from koreader_ecosystem.calibre_catalog import CalibreBook, load_calibre_catalog
+from koreader_ecosystem.calibre_catalog import (
+    CalibreBook,
+    book_isbns,
+    load_calibre_catalog,
+    normalize_isbn,
+)
 from koreader_ecosystem.processes import run_hidden
 from koreader_ecosystem.safety import SafetyViolation, require_calibre_closed
 
@@ -236,22 +241,6 @@ def _normalize_text(value: str) -> str:
     )
 
 
-def _normalize_isbn(value: str | None) -> str | None:
-    if not value:
-        return None
-    normalized = re.sub(r"[^0-9Xx]", "", value).upper()
-    return normalized if len(normalized) in {10, 13} else None
-
-
-def _book_isbns(book: CalibreBook) -> set[str]:
-    return {
-        isbn
-        for key, value in book.identifiers.items()
-        if key.casefold().startswith("isbn")
-        if (isbn := _normalize_isbn(value)) is not None
-    }
-
-
 def _read_file_metadata(path: Path, runner: Runner) -> tuple[str, tuple[str, ...], str | None]:
     executable = shutil.which("ebook-meta")
     if executable is None:
@@ -294,15 +283,11 @@ def _read_file_metadata(path: Path, runner: Runner) -> tuple[str, tuple[str, ...
     for identifier in root.findall(f".//{{{_DC_NS}}}identifier"):
         scheme = identifier.attrib.get(f"{{{_OPF_NS}}}scheme", "").casefold()
         candidate = identifier.text.strip() if identifier.text else ""
-        if scheme in {"isbn", "isbn-10", "isbn-13"} or _normalize_isbn(candidate):
-            isbn = _normalize_isbn(candidate)
+        if scheme in {"", "isbn", "isbn-10", "isbn-13"}:
+            isbn = normalize_isbn(candidate.removeprefix("urn:isbn:"))
             if isbn:
                 break
     return title, authors[:32], isbn
-
-
-def _candidate_isbn(book: CalibreBook, isbn: str | None) -> bool:
-    return isbn is not None and isbn in _book_isbns(book)
 
 
 def _matching_candidates(
@@ -315,14 +300,15 @@ def _matching_candidates(
     normalized_authors = {_normalize_text(author) for author in authors}
     candidates: list[ImportCandidate] = []
     for book in books:
-        same_isbn = _candidate_isbn(book, isbn)
-        same_title = _normalize_text(book.title) == normalized_title
-        same_author = bool(
-            normalized_authors.intersection(_normalize_text(author) for author in book.authors)
-        )
-        if same_isbn:
+        if isbn is not None and (known := book_isbns(book)):
+            if isbn not in known:
+                continue
             reason = "ISBN igual"
-        elif same_title and same_author:
+        elif (
+            normalized_authors
+            and _normalize_text(book.title) == normalized_title
+            and any(_normalize_text(author) in normalized_authors for author in book.authors)
+        ):
             reason = "Título e autor iguais"
         else:
             continue
@@ -335,7 +321,9 @@ def _matching_candidates(
                 reason=reason,
             )
         )
-    return tuple(candidates[:20])
+        if len(candidates) == 20:
+            break
+    return tuple(candidates)
 
 
 def preview_calibre_import(

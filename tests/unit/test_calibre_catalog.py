@@ -311,6 +311,28 @@ def test_index_preserves_conflicts_and_deduplicates_isbn_aliases() -> None:
     assert match_sidecar(SIDE_CAR_KEY, {}, single, {SIDE_CAR_KEY: 1}).book == first
 
 
+def test_import_checks_isbn_and_skips_unrelated_authors(monkeypatch: pytest.MonkeyPatch) -> None:
+    from koreader_ecosystem import calibre_library
+
+    calls = []
+    normalize = calibre_library._normalize_text
+
+    def count(value: str) -> str:
+        calls.append(value)
+        return normalize(value)
+
+    monkeypatch.setattr(calibre_library, "_normalize_text", count)
+    books = (
+        _book(1, UUID_ONE, identifiers={"isbn": "0306406152"}),
+        _book(2, UUID_TWO, identifiers={"isbn": "9780306406158"}),
+    )
+    candidates = calibre_library._matching_candidates("Other", ("Ana",), "9780306406157", books)
+    assert [candidate.book_id for candidate in candidates] == [1]
+    assert "Autora" not in calls
+    assert not calibre_library._matching_candidates("Other", (), "9780306406158", books)
+    assert calibre_library._matching_candidates("Livro", ("Áutora",), None, books)[0].book_id == 1
+
+
 def test_decode_checks_each_cover_but_resolves_library_only_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -344,3 +366,14 @@ def test_decode_checks_each_cover_but_resolves_library_only_once(
     books = _decode_books(json.dumps(records), (), library)
     assert [book.cover_path for book in books] == [str(resolve(inside)), None, None]
     assert calls.count(library) == 1
+
+
+def test_import_never_offers_attachment_to_different_known_edition() -> None:
+    from koreader_ecosystem.calibre_library import _matching_candidates
+
+    books = (
+        _book(1, UUID_ONE, identifiers={"isbn": "0306406152"}),
+        _book(2, UUID_TWO, identifiers={"isbn": "9780140328721"}),
+    )
+    matches = _matching_candidates("Livro", ("Autora",), "9780140328721", books)
+    assert [candidate.book_id for candidate in matches] == [2]
