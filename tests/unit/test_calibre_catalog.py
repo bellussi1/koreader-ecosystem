@@ -294,6 +294,23 @@ def test_rejects_invalid_machine_json_without_exposing_output(
     assert "private malformed output" not in str(error.value)
 
 
+def test_index_preserves_conflicts_and_deduplicates_isbn_aliases() -> None:
+    from koreader_ecosystem.calibre_catalog import CatalogIndex
+
+    first = _book(1, UUID_ONE, identifiers={"isbn": "0306406152", "isbn-13": "9780306406157"})
+    other = _book(1, UUID_ONE.upper(), identifiers={"isbn": "9780306406157"})
+    index = CatalogIndex((first, other))
+    uuid = {"stats": {"identifiers": "calibre:" + UUID_ONE}}
+    isbn = {"stats": {"identifiers": "isbn:9780306406157"}}
+    assert match_sidecar(SIDE_CAR_KEY, uuid, index).reason_code == "duplicate_calibre_uuid"
+    assert match_sidecar(SIDE_CAR_KEY, isbn, index).reason_code == "duplicate_isbn"
+    assert match_sidecar(SIDE_CAR_KEY, {}, index, {SIDE_CAR_KEY: 1}).status == "ambiguous"
+    single = CatalogIndex((first,))
+    assert match_sidecar(SIDE_CAR_KEY, isbn, single).book == first
+    assert match_sidecar(SIDE_CAR_KEY, uuid, single).book == first
+    assert match_sidecar(SIDE_CAR_KEY, {}, single, {SIDE_CAR_KEY: 1}).book == first
+
+
 def test_decode_checks_each_cover_but_resolves_library_only_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import TypeGuard
 
-from koreader_ecosystem.calibre_catalog import CalibreBook, MatchResult, match_sidecar
+from koreader_ecosystem.calibre_catalog import CalibreBook, CatalogIndex, MatchResult, match_sidecar
 from koreader_ecosystem.lua_sidecar import LuaSidecarError, parse_sidecar
 from koreader_ecosystem.sync_state import SyncState, SyncStateError
 
@@ -390,7 +390,7 @@ def _plan_row(item: PreviewItem) -> dict[str, object]:
 
 def _match_source(
     source: _Source,
-    catalog: tuple[CalibreBook, ...],
+    catalog: CatalogIndex,
     manual_map: dict[str, int],
     state: SyncState,
 ) -> tuple[PreviewItem, ImportChange | None]:
@@ -538,8 +538,9 @@ def create_preview(
             for source in sources
             if source.sidecar_key in manual_map
         }
+        index = CatalogIndex(catalog)
         items_and_changes = [
-            _match_source(source, catalog, resolved_maps, state) for source in sources
+            _match_source(source, index, resolved_maps, state) for source in sources
         ]
     except SyncStateError:
         raise KoreaderCalibreError(

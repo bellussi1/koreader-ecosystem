@@ -6,8 +6,9 @@ import math
 import re
 import shutil
 import subprocess
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import Literal
 
@@ -491,8 +492,10 @@ def _calibre_uuids(sidecar: Mapping[str, object]) -> tuple[str, ...]:
     return tuple(values)
 
 
-def _normalize_isbn(value: str) -> str | None:
+def normalize_isbn(value: str) -> str | None:
     normalized = re.sub(r"[\s-]", "", value).upper()
+    if not normalized.isascii():
+        return None
     if len(normalized) == 10 and re.fullmatch(r"\d{9}[\dX]", normalized):
         total = sum((10 - index) * int(digit) for index, digit in enumerate(normalized[:9]))
         check = 10 if normalized[-1] == "X" else int(normalized[-1])
@@ -518,63 +521,95 @@ def _sidecar_isbns(sidecar: Mapping[str, object]) -> tuple[str, ...]:
         match = _ISBN_LABEL.fullmatch(item)
         if match is None:
             continue
-        normalized = _normalize_isbn(match.group(1))
+        normalized = normalize_isbn(match.group(1))
         if normalized is not None and normalized not in values:
             values.append(normalized)
     return tuple(values)
 
 
-def _book_isbns(book: CalibreBook) -> tuple[str, ...]:
+def book_isbns(book: CalibreBook) -> tuple[str, ...]:
     values: list[str] = []
     for key, value in book.identifiers.items():
         if key.casefold() not in {"isbn", "isbn-10", "isbn-13"}:
             continue
-        normalized = _normalize_isbn(value)
+        normalized = normalize_isbn(value)
         if normalized is not None and normalized not in values:
             values.append(normalized)
     return tuple(values)
+
+
+def _unique_index[K](pairs: Iterable[tuple[K, CalibreBook]]) -> dict[K, CalibreBook | None]:
+    """Retain ambiguity without allocating a list per key or rescanning duplicates."""
+    index: dict[K, CalibreBook | None] = {}
+    for key, book in pairs:
+        index[key] = None if key in index else book
+    return index
+
+
+class CatalogIndex:
+    """Lazy lookup tables scoped to one preview, retaining duplicate rows."""
+
+    def __init__(self, books: tuple[CalibreBook, ...]) -> None:
+        self.books = books
+
+    @cached_property
+    def by_id(self) -> dict[int, CalibreBook | None]:
+        return _unique_index((book.book_id, book) for book in self.books)
+
+    @cached_property
+    def by_uuid(self) -> dict[str, CalibreBook | None]:
+        return _unique_index((book.uuid.casefold(), book) for book in self.books)
+
+    @cached_property
+    def by_isbn(self) -> dict[str, CalibreBook | None]:
+        return _unique_index((isbn, book) for book in self.books for isbn in book_isbns(book))
 
 
 def match_sidecar(
     sidecar_key: str,
     sidecar: dict[str, object],
-    catalog: tuple[CalibreBook, ...],
+    catalog: tuple[CalibreBook, ...] | CatalogIndex,
     manual_map: dict[str, int] | None = None,
 ) -> MatchResult:
     """Match by exact Calibre UUID, unique ISBN, or explicit sidecar-key mapping."""
     if not _SIDE_CAR_KEY.fullmatch(sidecar_key):
         raise CalibreCatalogError("Sidecar key must be a SHA-256 digest")
 
+    index = catalog if isinstance(catalog, CatalogIndex) else CatalogIndex(catalog)
     if manual_map is not None and sidecar_key in manual_map:
         target_id = manual_map[sidecar_key]
         if not isinstance(target_id, int) or isinstance(target_id, bool) or target_id < 1:
             return MatchResult("unmatched", None, "manual_target_invalid")
-        targets = tuple(book for book in catalog if book.book_id == target_id)
-        if not targets:
+        if target_id not in index.by_id:
             return MatchResult("unmatched", None, "manual_target_missing")
-        if len(targets) != 1:
+        target = index.by_id[target_id]
+        if target is None:
             return MatchResult("ambiguous", None, "manual_target_ambiguous")
-        return MatchResult("manual", targets[0], "manual_mapping")
+        return MatchResult("manual", target, "manual_mapping")
 
     identifiers = _calibre_uuids(sidecar)
     if len(identifiers) > 1:
         return MatchResult("ambiguous", None, "multiple_calibre_uuids")
     if identifiers:
         target_uuid = identifiers[0].casefold()
-        matches = tuple(book for book in catalog if book.uuid.casefold() == target_uuid)
-        if not matches:
+        if target_uuid not in index.by_uuid:
             return MatchResult("unmatched", None, "calibre_uuid_not_found")
-        if len(matches) != 1:
+        target = index.by_uuid[target_uuid]
+        if target is None:
             return MatchResult("ambiguous", None, "duplicate_calibre_uuid")
-        return MatchResult("matched", matches[0], "exact_calibre_uuid")
+        return MatchResult("matched", target, "exact_calibre_uuid")
 
     sidecar_isbns = _sidecar_isbns(sidecar)
     if not sidecar_isbns:
         return MatchResult("unmatched", None, "calibre_identifier_missing")
-    target_isbns = set(sidecar_isbns)
-    matches = tuple(book for book in catalog if target_isbns.intersection(_book_isbns(book)))
-    if not matches:
+    match = None
+    for isbn in sidecar_isbns:
+        if isbn not in index.by_isbn:
+            continue
+        book = index.by_isbn[isbn]
+        if book is None or (match is not None and match is not book):
+            return MatchResult("ambiguous", None, "duplicate_isbn")
+        match = book
+    if match is None:
         return MatchResult("unmatched", None, "isbn_not_found")
-    if len(matches) != 1:
-        return MatchResult("ambiguous", None, "duplicate_isbn")
-    return MatchResult("matched", matches[0], "exact_isbn")
+    return MatchResult("matched", match, "exact_isbn")
