@@ -50,6 +50,8 @@ export class BackendClientError extends Error {
 }
 
 interface PendingRequest {
+  operation: AllowedOperation;
+  chunks?: { books: unknown[]; total: unknown; bytes: number };
   resolve(value: unknown): void;
   reject(error: BackendClientError): void;
   timeout: NodeJS.Timeout;
@@ -119,6 +121,7 @@ export class JsonlBackendClient implements BackendClient {
       ));
 
       this.pending.set(id, {
+        operation,
         resolve: (value) => resolve(value as T),
         reject,
         timeout,
@@ -187,37 +190,57 @@ export class JsonlBackendClient implements BackendClient {
 
     const entry = this.pending.get(response.id);
     if (!entry) {
-      if (this.expired.delete(response.id)) return true;
+      if (this.expired.has(response.id)) {
+        if (!response.more) this.expired.delete(response.id);
+        return true;
+      }
       this.failProtocol();
       return false;
     }
 
-    clearTimeout(entry.timeout);
-    this.pending.delete(response.id);
-    if (response.ok) {
-      if (!Object.hasOwn(response, "result")) {
-        this.failProtocol();
-        return false;
+    if (response.ok && Object.hasOwn(response, "result")) {
+      const result = response.result;
+      if (response.more !== undefined || entry.chunks) {
+        if (
+          !["calibre.list", "calibre.bulk-tags"].includes(entry.operation) ||
+          !isPlainRecord(result) || !Array.isArray(result.books) || !result.books.length ||
+          (response.more !== undefined && response.more !== true)
+        ) return this.failProtocol();
+        const chunks = entry.chunks ??= { books: [], total: result.total, bytes: 0 };
+        chunks.bytes += Buffer.byteLength(line);
+        if (chunks.bytes > 256 * MAX_LINE_BYTES || result.total !== chunks.total) {
+          return this.failProtocol();
+        }
+        for (const book of result.books) chunks.books.push(book);
+        if (response.more) return true;
+        if (entry.operation === "calibre.list" && chunks.books.length !== chunks.total) {
+          return this.failProtocol();
+        }
+        result.books = chunks.books;
       }
-      entry.resolve(response.result);
+      clearTimeout(entry.timeout);
+      this.pending.delete(response.id);
+      entry.resolve(result);
       return true;
     }
 
     const error = response.error;
-    if (!isPlainRecord(error) || typeof error.code !== "string") {
-      this.failProtocol();
-      return false;
+    if (response.ok || !isPlainRecord(error) || typeof error.code !== "string") {
+      return this.failProtocol();
     }
+    clearTimeout(entry.timeout);
+    this.pending.delete(response.id);
     entry.reject(new BackendClientError(safeErrorCode(error.code)));
     return true;
   }
 
-  private failProtocol(): void {
-    if (this.closed) return;
+  private failProtocol(): false {
+    if (this.closed) return false;
     this.closed = true;
     this.buffer = "";
     this.rejectPending("invalid_protocol");
     this.options.onProtocolFailure?.();
+    return false;
   }
 
   private rejectPending(code: BackendErrorCode): void {

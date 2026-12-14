@@ -1029,6 +1029,17 @@ def test_platform_csv_ipc_requires_explicit_confirmation_and_bounded_pages(tmp_p
         assert error.value.code == "invalid_payload"
 
 
+def test_catalog_stream_stays_within_transport_limit() -> None:
+    books = [{"title": "x" * 6000}] * 500
+    frames = _serve(
+        _request("large", "calibre.list") + "\n", lambda *_: {"books": books, "total": 500}
+    )
+    assert all(len(json.dumps(frame)) < 1024 * 1024 for frame in frames)
+    assert all(frame["more"] for frame in frames[:-1])
+    assert not frames[-1].get("more")
+    assert [book for frame in frames for book in frame["result"]["books"]] == books
+
+
 def test_bulk_tags_reaches_confirmation_guard() -> None:
     with pytest.raises(IpcOperationError) as error:
         build_dispatcher()("calibre.bulk-tags", {})

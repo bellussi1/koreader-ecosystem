@@ -160,6 +160,22 @@ describe("JSON Lines backend client", () => {
   });
 });
 
+it("combines bounded catalog chunks before resolving", async () => {
+  const { client, requests } = createClient();
+  const catalog = client.request("calibre.list", {});
+  const first = JSON.parse(response(requests[0], { books: [1], total: 2 }));
+  client.acceptStdout(JSON.stringify({ ...first, more: true }) + "\n");
+  client.acceptStdout(response(requests[0], { books: [2], total: 2 }) + "\n");
+  await expect(catalog).resolves.toEqual({ books: [1, 2], total: 2 });
+});
+
+it("settles malformed successes instead of orphaning promises", async () => {
+  const { client, requests } = createClient();
+  const status = client.request("system.status", {});
+  client.acceptStdout(response(requests[0], undefined) + "\n");
+  await expect(status).rejects.toMatchObject({ code: "invalid_protocol" });
+});
+
 it("forwards bulk tag requests", async () => {
   const { client, requests } = createClient();
   const edit = client.request("calibre.bulk-tags", {});

@@ -179,6 +179,7 @@ def _write_response(
     *,
     result: object | None = None,
     error_code: str | None = None,
+    more: bool = False,
 ) -> None:
     response: dict[str, object] = {
         "version": PROTOCOL_VERSION,
@@ -193,7 +194,23 @@ def _write_response(
             "code": safe_code,
             "message": _SAFE_MESSAGES[safe_code],
         }
-    output_stream.write(json.dumps(response, ensure_ascii=True, separators=(",", ":")) + "\n")
+    if more:
+        response["more"] = True
+    line = json.dumps(response, ensure_ascii=True, separators=(",", ":"))
+    if len(line) > MAX_REQUEST_BYTES:
+        if isinstance(result, dict) and isinstance(result.get("books"), list):
+            books = result["books"]
+            if len(books) > 1:
+                mid = len(books) // 2
+                _write_response(
+                    output_stream, request_id, result={**result, "books": books[:mid]}, more=True
+                )
+                _write_response(
+                    output_stream, request_id, result={**result, "books": books[mid:]}, more=more
+                )
+                return
+        raise ValueError("Response exceeds transport limit")
+    output_stream.write(line + "\n")
     output_stream.flush()
 
 
@@ -288,7 +305,23 @@ def serve_jsonl(
             _write_response(output_stream, request_id, error_code="operation_failed")
         else:
             try:
-                _write_response(output_stream, request_id, result=result)
+                if (
+                    operation in {"calibre.list", "calibre.bulk-tags"}
+                    and isinstance(result, dict)
+                    and isinstance(result.get("books"), list)
+                    and len(result["books"]) > 256
+                ):
+                    books = result["books"]
+                    for start in range(0, len(books), 256):
+                        end = start + 256
+                        _write_response(
+                            output_stream,
+                            request_id,
+                            result={**result, "books": books[start:end]},
+                            more=end < len(books),
+                        )
+                else:
+                    _write_response(output_stream, request_id, result=result)
             except TypeError, ValueError, RecursionError:
                 _write_response(output_stream, request_id, error_code="operation_failed")
 
