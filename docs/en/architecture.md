@@ -2,6 +2,12 @@
 
 [English](architecture.md) | [Português (Brasil)](../architecture.md)
 
+## Decision for this checkout
+
+Electron hosts React and native file dialogs. The preload exposes typed methods. Main validates the sender and arguments, keeps cover paths private and speaks JSONL to one Python service. Python owns backup guards, Calibre access and persistence. Moving to Tauri would require revalidating the bridge, installer, recovery and scheduled tasks. No local comparison establishes enough benefit to replace them. Qt stays in the development group for preview and advanced recovery workflows.
+
+Catalog replies carry up to 256 books per frame, splitting further to fit 1 MiB per line. Assembly is capped at 256 MiB. A single oversized record fails without truncation. Only complete catalogs reach the UI. Edits reuse records verified by service read-back.
+
 ## Overview
 
 KOReader Ecosystem is a local Windows application. It does not require Codex, ChatGPT, or a continuously running web server. Kindle storage is accessed over Windows Portable Devices (WPD) and Media Transfer Protocol (MTP), so USB tasks need a local Windows process. KOReader can sync reading progress directly to Hardcover over Wi-Fi.

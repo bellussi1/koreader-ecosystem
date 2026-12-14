@@ -1,5 +1,13 @@
 # Arquitetura e operação
 
+[English](en/architecture.md) | Português (Brasil)
+
+## Decisão para este checkout
+
+Electron hospeda a interface React e o diálogo de arquivos. O preload expõe métodos tipados. O processo principal valida a origem e os argumentos, mantém os caminhos das capas fora da interface e conversa por JSONL com um serviço Python. O serviço concentra as regras de backup, leitura do Calibre e persistência. A troca por Tauri ainda exigiria revalidar a ponte, o instalador, a recuperação e as tarefas agendadas. Não há comparação local que demonstre ganho suficiente para trocar esses componentes. Qt fica no grupo de desenvolvimento para prévias e recuperação avançada.
+
+O catálogo viaja em blocos de até 256 livros, subdivididos quando necessário. Cada linha tem limite de 1 MiB e a montagem, de 256 MiB. Um registro maior que a linha não é truncado. O cliente só entrega o catálogo completo. A edição reutiliza a releitura validada pelo serviço. O painel Kindle verifica o dispositivo a cada 15 segundos enquanto aberto ou com backup ao conectar habilitado.
+
 ## Resumo
 
 O ecossistema não depende do ChatGPT/Codex aberto nem de um servidor web contínuo. A conexão USB do Kindle é WPD/MTP, acessível pelo Windows local; por isso, qualquer rotina automática de leitura USB precisa de uma ponte local. O armazenamento remoto pode hospedar cópias Restic criptografadas, mas não consegue ler o dispositivo enquanto ele está conectado ao computador.

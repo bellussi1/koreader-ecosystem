@@ -26,6 +26,8 @@ uv sync --all-groups
 npm --prefix desktop ci
 ```
 
+Run `npm --prefix desktop run demo` for a [local preview](http://127.0.0.1:5178/public-demo.html) with fictional data. Use `npm --prefix desktop start` for the Electron app with real services. Run `npm --prefix desktop exec -- playwright install chromium` once before browser tests. See [performance measurements](docs/PERFORMANCE.md) and [compatibility](docs/COMPATIBILITY.md).
+
 Installing the desktop dependencies also installs the Husky Git hooks. Each commit runs the Python and desktop tests, lint, formatting and type checks against the working tree; keep dependencies installed and fix failures before retrying. Run `npm --prefix desktop run prepare` to reinstall the hooks. The Windows package build and secret scan still run in CI, so a successful hook does not guarantee a successful CI run.
 
 Calibre is required to work with a live Calibre library. A physical Kindle is only needed for device-specific USB/WPD/MTP validation. Tests and development setup must not modify a user's live library or Kindle data.
@@ -35,11 +37,12 @@ Calibre is required to work with a live Calibre library. A physical Kindle is on
 Run the checks relevant to your change before opening a pull request:
 
 ```powershell
-uv run pytest -q
+uv run --locked python -m pytest -q
 uv run ruff check .
 uv run ruff format --check src tests
-uv run mypy
+uv run --locked python -m mypy
 npm --prefix desktop test -- --run
+npm --prefix desktop run test:browser
 npm --prefix desktop run typecheck
 npm --prefix desktop run lint
 ```
