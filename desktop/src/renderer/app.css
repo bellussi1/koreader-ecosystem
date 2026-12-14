@@ -2133,8 +2133,10 @@ button { color: inherit; }
     gap: 10px;
   }
   .shelf-switcher {
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 0 12px;
   }
+  .shelf-tab { white-space: normal; }
   .bulk-selection-toggle {
     padding: 0 6px;
   }

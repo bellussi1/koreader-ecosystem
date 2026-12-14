@@ -4,7 +4,17 @@ import type { CalibreBook } from "../shared/contracts";
 import { LibraryPage } from "./LibraryPage";
 import "./app.css";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.removeItem("library.view");
+});
+
+it("keeps every shelf tab visible at the narrow viewport", () => {
+  render(<LibraryPage language="en" books={[book()]} status="ready" />);
+  for (const tab of screen.getAllByRole("tab")) {
+    expect(tab.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+  }
+});
 
 function book(coverUrl?: string): CalibreBook {
   return {
@@ -49,8 +59,8 @@ describe("LibraryPage cover placeholder browser layout", () => {
   for (const layout of ["cards", "shelf"] as const) {
     it(`contains a missing-cover placeholder in ${layout} layout`, async () => {
       render(<LibraryPage language="en" books={[book()]} status="ready" />);
-      if (layout === "shelf") {
-        fireEvent.click(screen.getByRole("button", { name: /Switch to covers/ }));
+      if (layout === "cards") {
+        fireEvent.click(screen.getByRole("button", { name: /Switch to cards/ }));
       }
 
       expect(screen.queryByRole("img")).toBeNull();
@@ -65,8 +75,8 @@ describe("LibraryPage cover placeholder browser layout", () => {
           status="ready"
         />,
       );
-      if (layout === "shelf") {
-        fireEvent.click(screen.getByRole("button", { name: /Switch to covers/ }));
+      if (layout === "cards") {
+        fireEvent.click(screen.getByRole("button", { name: /Switch to cards/ }));
       }
 
       fireEvent.error(screen.getByRole("img", { name: "Cover: Broken Cover Book" }));

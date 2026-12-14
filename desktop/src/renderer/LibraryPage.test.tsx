@@ -18,6 +18,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.removeItem("library.view");
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -372,6 +373,7 @@ describe("LibraryPage", () => {
   });
 
   it("shows cover placeholder when a book has no cover", () => {
+    localStorage.setItem("library.view", "cards");
     render(
       <LibraryPage
         language="en"
@@ -387,6 +389,7 @@ describe("LibraryPage", () => {
   });
 
   it("shows cover placeholder when cover image fails to load", () => {
+    localStorage.setItem("library.view", "cards");
     render(
       <LibraryPage
         language="en"
@@ -416,6 +419,7 @@ describe("LibraryPage", () => {
   });
 
   it("shows cover placeholder for missing cover in Portuguese", () => {
+    localStorage.setItem("library.view", "cards");
     render(
       <LibraryPage
         language="pt-BR"
@@ -438,9 +442,6 @@ describe("LibraryPage", () => {
       />,
     );
 
-    // Switch to shelf layout
-    fireEvent.click(screen.getByRole("button", { name: /Switch to covers/ }));
-
     // Placeholder with BookOpen icon and number instead of cover image
     expect(screen.getByText("001")).toBeTruthy();
     expect(screen.queryByRole("img")).toBeNull();
@@ -460,9 +461,6 @@ describe("LibraryPage", () => {
         status="ready"
       />,
     );
-
-    // Switch to shelf layout
-    fireEvent.click(screen.getByRole("button", { name: /Switch to covers/ }));
 
     // Initially shows the cover image
     const coverImg = screen.getByRole("img", {
