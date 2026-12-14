@@ -1494,7 +1494,7 @@ class ApplicationServices:
                 raise
             try:
                 cached = self.remote_cache.get(
-                    "library_page", cache_key, max_age=timedelta(days=30)
+                    "library_page", cache_key, max_age=timedelta(days=30), now=datetime.now(UTC)
                 )
             except SyncPersistenceError:
                 raise ServiceError("application_state_unavailable") from None
