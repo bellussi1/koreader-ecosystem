@@ -4,7 +4,7 @@ import type { CalibreBook, HardcoverBook, ReadingApi } from "./src/shared/contra
 import { App } from "./src/renderer/App";
 import "./src/renderer/app.css";
 
-function cover(title: string, background: string, accent: string): string {
+function cover(design: number, title: string, background: string, accent: string): string {
   const words = title.split(" ");
   const lines: string[] = [];
   let line = "";
@@ -20,17 +20,31 @@ function cover(title: string, background: string, accent: string): string {
   const titleLines = lines.map((text, index) =>
     `<text x="28" y="${244 + index * 46}" fill="#fff9ed" font-family="Georgia,serif" font-size="30" letter-spacing=".4">${text}</text>`,
   ).join("");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="520" viewBox="0 0 360 520"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${background}"/><stop offset="1" stop-color="#111827"/></linearGradient></defs><rect width="360" height="520" fill="url(#g)"/><circle cx="257" cy="154" r="94" fill="${accent}" opacity=".7"/><path d="M0 374 170 176 360 368v152H0Z" fill="#0a1420" opacity=".76"/><path d="M12 18h336v484H12Z" fill="none" stroke="#f5ead4" stroke-opacity=".35" stroke-width="2"/><text x="28" y="202" fill="#f0b58e" font-family="Arial,sans-serif" font-size="12" letter-spacing="3">A FICTIONAL NOVEL</text>${titleLines}<text x="28" y="474" fill="#d7d5ce" font-family="Arial,sans-serif" font-size="12" letter-spacing="2">KOReader ECOSYSTEM DEMO</text></svg>`;
+  const motifs = [
+    '<circle cx="180" cy="118" r="78"/><path d="M180 18v186M57 118h246" stroke="#fff9ed" stroke-width="2"/>',
+    '<path d="M44 146 102 68 179 152 251 54 309 105" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="102" cy="68" r="12"/><circle cx="179" cy="152" r="6"/><circle cx="251" cy="54" r="19"/>',
+    '<path d="M180 182Q44 174 57 46Q184 41 180 182M192 182Q184 53 309 46Q324 166 192 182"/>',
+    '<path d="M24 177 126 42 220 177ZM145 177 245 73 336 177Z" fill-rule="evenodd"/>',
+    '<circle cx="180" cy="103" r="65"/><path d="M23 146q78-42 157 0t157 0M23 167q78-42 157 0t157 0" stroke="#fff9ed" fill="none" stroke-width="4"/>',
+    '<path d="M180 30 202 92 280 110 202 128 180 190 158 128 80 110 158 92Z"/>',
+  ];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="520" viewBox="0 0 360 520">
+    <defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="${background}"/><stop offset="1" stop-color="#111827"/></linearGradient></defs>
+    <rect width="360" height="520" fill="url(#g)"/>
+    <g color="${accent}" fill="currentColor">${motifs[design]}</g>
+    <path d="M12 18h336v484H12Z" fill="none" stroke="#f5ead4" stroke-opacity=".35" stroke-width="2"/>
+    ${titleLines}
+    <text x="28" y="474" fill="#d7d5ce" font-family="Arial,sans-serif" font-size="14" letter-spacing="2">KOReader ECOSYSTEM DEMO</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
 const covers = [
-  cover("The Glass Meridian", "#34445c", "#b98468"),
-  cover("A Map of Borrowed Stars", "#1d5271", "#e6a351"),
-  cover("The Orchard of Quiet Machines", "#626a53", "#c9925f"),
-  cover("Northbound Archive", "#583d56", "#b9a0d0"),
-  cover("Tide of Paper Moons", "#265260", "#91c4bf"),
-  cover("The Last Lantern Keeper", "#6a4439", "#f0b56d"),
+  cover(0, "The Glass Meridian", "#34445c", "#b98468"),
+  cover(1, "A Map of Borrowed Stars", "#1d5271", "#e6a351"),
+  cover(2, "The Orchard of Quiet Machines", "#626a53", "#c9925f"),
+  cover(3, "Northbound Archive", "#583d56", "#b9a0d0"),
+  cover(4, "Tide of Paper Moons", "#265260", "#91c4bf"),
+  cover(5, "The Last Lantern Keeper", "#6a4439", "#f0b56d"),
 ];
 
 const books: CalibreBook[] = [
@@ -72,6 +86,6 @@ if (!root) throw new Error("demo_root_missing");
 createRoot(root).render(<App />);
 
 const label = document.createElement("div");
-label.textContent = "DEMO · DADOS FICTÍCIOS";
-label.style.cssText = "position:fixed;right:10px;bottom:8px;z-index:200;color:#a9b8c9;font:600 10px/1.2 Inter,Arial,sans-serif;letter-spacing:.08em;pointer-events:none;opacity:.76";
-document.body.append(label);
+label.textContent = navigator.language.startsWith("pt") ? "Pr\u00e9via local \u00b7 dados fict\u00edcios" : "Local preview \u00b7 fictional data";
+label.style.cssText = "padding:5px;text-align:center;background:#30241d;color:#ffc29c;font:500 13px var(--sans)";
+document.body.prepend(label);

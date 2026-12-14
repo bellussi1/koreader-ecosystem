@@ -16,6 +16,7 @@
   },
   "scripts": {
     "start": "electron-forge start",
+    "demo": "vite --config vite.renderer.config.ts --host 127.0.0.1 --port 5178 --strictPort --open /public-demo.html",
     "test": "vitest",
     "test:browser": "vitest --config vitest.browser.config.ts --run",
     "benchmark": "node scripts/benchmark-renderer.mjs",
