@@ -314,9 +314,8 @@ export function App() {
     removeTags: string[],
   ) => {
     const updated = await window.reading.calibre.editTagsBatch(bookIds, addTags, removeTags);
-    setBooks((current) => current.map((book) =>
-      updated.find((candidate) => candidate.book_id === book.book_id) ?? book,
-    ));
+    const byId = new Map(updated.map(book => [book.book_id, book]));
+    setBooks(current => current.map(book => byId.get(book.book_id) ?? book));
     return updated;
   }, []);
 

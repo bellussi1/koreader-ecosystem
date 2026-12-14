@@ -89,3 +89,25 @@ describe("backup automation IPC", () => {
     }
   });
 });
+
+it("uses the verified write response without exposing paths or reloading the library", async () => {
+  const request = vi.fn().mockResolvedValue({
+    books: [{ book_id: 5, cover_path: "private.jpg" }, { book_id: 3 }],
+  });
+  const webContents = { mainFrame: { origin: "koreader://bundle" } };
+  const event = { sender: webContents, senderFrame: webContents.mainFrame };
+  const covers = new Map([[5, "stale"], [7, "other"]]);
+  const cleanup = registerIpcHandlers({ request }, { webContents } as never, "koreader://bundle", covers);
+  const edit = electronState.handlers.get("calibre:bulk-tags");
+  if (typeof edit !== "function") throw Error("missing batch handler");
+  const payload = { book_ids: [3, 5], add_tags: ["read"], remove_tags: [], confirmed: true, recovery_copy_confirmed: true };
+  await expect(edit(event, payload)).resolves.toEqual({
+    books: [{ book_id: 3, cover_url: null }, { book_id: 5, cover_url: null }],
+  });
+  expect(request).toHaveBeenCalledTimes(1);
+  expect([...covers]).toEqual([[7, "other"]]);
+  request.mockResolvedValue({ books: [{ book_id: 3 }, { book_id: 3 }] });
+  await expect(edit(event, payload)).rejects.toMatchObject({ code: "invalid_protocol" });
+  cleanup();
+  expect(electronState.handlers.size).toBe(0);
+});

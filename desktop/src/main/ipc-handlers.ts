@@ -110,49 +110,17 @@ export function registerIpcHandlers(
     }
   };
 
-  const loadPublicCalibreCatalog = async () => {
-    const catalog = await client.request<unknown>("calibre.list", {});
-    if (
-      typeof catalog !== "object" ||
-      catalog === null ||
-      Array.isArray(catalog) ||
-      !Array.isArray((catalog as { books?: unknown }).books) ||
-      !Number.isSafeInteger((catalog as { total?: unknown }).total) ||
-      !((catalog as { books: unknown[] }).books.every(isRecord))
-    ) {
-      throw new BackendClientError("invalid_protocol");
+  const publicBook = (book: CalibreBookWithCoverPath) => {
+    const { cover_path: coverPath, ...fields } = book;
+    const id = Number(book.book_id);
+    if (!Number.isSafeInteger(book.book_id) || id < 1) throw new BackendClientError("invalid_protocol");
+    if (typeof coverPath === "string" && path.isAbsolute(coverPath) &&
+        supportedCoverExtensions.has(path.extname(coverPath).toLowerCase())) {
+      coverPaths.set(id, coverPath);
+      return { ...fields, cover_url: "koreader://bundle/covers/" + id };
     }
-
-    const nextCoverPaths = new Map<number, string>();
-    const books = (catalog as { books: CalibreBookWithCoverPath[] }).books.map((book) => {
-      const publicBook = { ...book };
-      delete publicBook.cover_path;
-
-      const bookId = book.book_id;
-      const coverPath = book.cover_path;
-      const hasSafeCover =
-        Number.isSafeInteger(bookId) &&
-        Number(bookId) > 0 &&
-        typeof coverPath === "string" &&
-        path.isAbsolute(coverPath) &&
-        supportedCoverExtensions.has(path.extname(coverPath).toLowerCase());
-
-      if (hasSafeCover) {
-        const id = Number(bookId);
-        nextCoverPaths.set(id, coverPath as string);
-        publicBook.cover_url = `koreader://bundle/covers/${id}`;
-      } else {
-        publicBook.cover_url = null;
-      }
-
-      return publicBook;
-    });
-
-    coverPaths.clear();
-    for (const [bookId, coverPath] of nextCoverPaths) {
-      coverPaths.set(bookId, coverPath);
-    }
-    return { ...catalog, books };
+    coverPaths.delete(id);
+    return { ...fields, cover_url: null };
   };
 
   const handle = (
@@ -169,7 +137,13 @@ export function registerIpcHandlers(
 
   ipcMain.handle("calibre:list", async (event: IpcMainInvokeEvent) => {
     assertTrusted(event);
-    return loadPublicCalibreCatalog();
+    const catalog = await client.request<unknown>("calibre.list", {});
+    if (!isRecord(catalog) || !Array.isArray(catalog.books) ||
+        catalog.total !== catalog.books.length || !catalog.books.every(isRecord)) {
+      throw new BackendClientError("invalid_protocol");
+    }
+    coverPaths.clear();
+    return { total: catalog.total, books: catalog.books.map(publicBook) };
   });
 
   ipcMain.handle("calibre:select-import", async (event: IpcMainInvokeEvent) => {
@@ -295,13 +269,7 @@ export function registerIpcHandlers(
     if (!isRecord(importedBook) || !Number.isSafeInteger(importedBook.book_id)) {
       throw new BackendClientError("invalid_protocol");
     }
-    const importedBookId = Number(importedBook.book_id);
-    const refreshed = await loadPublicCalibreCatalog();
-    const updatedBook = (refreshed as { books: Record<string, unknown>[] }).books.find(
-      (book) => book.book_id === importedBookId,
-    );
-    if (!updatedBook) throw new BackendClientError("invalid_protocol");
-    return { book: updatedBook };
+    return { book: publicBook(importedBook) };
   });
 
   ipcMain.handle("calibre:edit", async (event: IpcMainInvokeEvent, payload: unknown) => {
@@ -329,19 +297,17 @@ export function registerIpcHandlers(
       pendingCoverSelections.delete(coverSelectionId);
       throw new BackendClientError("invalid_request");
     }
-    await client.request("calibre.edit", {
+    const result = await client.request<unknown>("calibre.edit", {
       book_id: Number(payload.book_id),
       changes: payload.changes,
       ...(coverSelection ? { cover_path: coverSelection.path } : {}),
       recovery_copy_confirmed: true,
     });
     if (coverSelectionId) pendingCoverSelections.delete(coverSelectionId);
-    const refreshed = await loadPublicCalibreCatalog();
-    const updatedBook = (refreshed as { books: Record<string, unknown>[] }).books.find(
-      (book) => book.book_id === bookId,
-    );
-    if (!updatedBook) throw new BackendClientError("invalid_protocol");
-    return { book: updatedBook };
+    if (!isRecord(result) || !isRecord(result.book) || result.book.book_id !== bookId) {
+      throw new BackendClientError("invalid_protocol");
+    }
+    return { book: publicBook(result.book) };
   });
 
   ipcMain.handle("calibre:bulk-tags", async (event: IpcMainInvokeEvent, payload: unknown) => {
@@ -378,10 +344,11 @@ export function registerIpcHandlers(
     ) {
       throw new BackendClientError("invalid_protocol");
     }
-    const refreshed = await loadPublicCalibreCatalog() as { books: Record<string, unknown>[] };
-    const books = payload.book_ids.map((id) => refreshed.books.find((book) => book.book_id === id));
-    if (books.some((book) => !book)) throw new BackendClientError("invalid_protocol");
-    return { books };
+    const byId = new Map(result.books.map(book => [book.book_id, book]));
+    if (result.books.length !== payload.book_ids.length || !payload.book_ids.every(id => byId.has(id))) {
+      throw new BackendClientError("invalid_protocol");
+    }
+    return { books: payload.book_ids.map(id => publicBook(byId.get(id))) };
   });
 
   ipcMain.handle("calibre:remove", async (event: IpcMainInvokeEvent, payload: unknown) => {
@@ -1146,6 +1113,8 @@ export function registerIpcHandlers(
 
   return () => {
     ipcMain.removeHandler("app:status");
+    ipcMain.removeHandler("calibre:select-cover");
+    ipcMain.removeHandler("calibre:bulk-tags");
     ipcMain.removeHandler("calibre:list");
     ipcMain.removeHandler("calibre:select-import");
     ipcMain.removeHandler("calibre:add-import");
