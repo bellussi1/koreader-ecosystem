@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/readme-banner.svg" alt="KOReader Ecosystem: biblioteca, leitor e progresso de leitura em um só lugar" width="100%" />
   <h1>KOReader Ecosystem</h1>
-  <p>Aplicativo local para Windows que conecta Calibre, Kindle/KOReader e Hardcover.</p>
+  <p>Faça backup da biblioteca do Calibre e confira o histórico do KOReader no Windows.</p>
   <p>
     <a href="https://github.com/bellussi1/koreader-ecosystem/releases/latest"><img alt="Última versão" src="https://img.shields.io/github/v/release/bellussi1/koreader-ecosystem?label=versão" /></a>
     <a href="https://github.com/bellussi1/koreader-ecosystem/actions/workflows/ci.yml"><img alt="CI Python" src="https://github.com/bellussi1/koreader-ecosystem/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
@@ -19,19 +19,17 @@
 
 ![Biblioteca Calibre com capas, pesquisa e filtros usando dados fictícios](docs/images/library-calibre.png)
 
-Tenha sua biblioteca Calibre e suas estantes Hardcover em uma interface. Pesquise livros, edite metadados, envie ebooks ao Kindle e proteja seus dados com backup no Windows. Um plugin separado do KOReader pode enviar seu progresso ao Hardcover pelo Wi-Fi, mesmo com o aplicativo Windows fechado.
-
-A interface pode ser usada em **português do Brasil ou inglês**. Altere o idioma em **Configuração → Idioma**; na primeira abertura, o aplicativo segue o idioma do Windows.
-
-> **Projeto em estágio inicial:** o ciclo completo KOReader–Hardcover e alguns fluxos USB precisam de mais testes no aparelho. Consulte o [estado das funcionalidades](#estado-das-funcionalidades) e o [roadmap](docs/roadmap.md).
+Antes de reorganizar a biblioteca ou trocar de leitor, guarde uma cópia dos livros e confira quais leituras e anotações estão salvas no computador. Você pode começar **sem Kindle e sem conta no Hardcover**.
 
 ## Comece por aqui
 
-1. **Instale** a [versão mais recente para Windows](https://github.com/bellussi1/koreader-ecosystem/releases/latest) e localize sua biblioteca Calibre.
-2. **Conecte** sua conta Hardcover em Configuração e configure o plugin no KOReader do seu leitor.
-3. **Use sua biblioteca:** edite um livro, envie-o pelo USB ou consulte suas estantes no Hardcover.
+1. [Instale o aplicativo no Windows](#baixar-para-windows) e abra **Biblioteca**. Se a lista não carregar, clique em **Escolher biblioteca** e selecione a pasta da biblioteca do Calibre.
+2. Feche o Calibre e abra **Kindle e backup**. Se aparecer **Configurar senha do backup**, salve a senha e clique em **Ir para o backup**.
+3. Escolha o conteúdo, clique em **Criar e verificar backup** e aguarde a confirmação da restauração de teste. Para incluir o Kindle, conecte-o por USB e selecione a opção que menciona o aparelho.
 
-Veja a [primeira configuração](#primeira-configuração) e os [fluxos de uso](#fluxos-de-uso) para mais detalhes.
+[Configuração passo a passo](#primeira-configuração) · [Importar anotações](#importar-anotações-do-koreader) · [Restaurar uma cópia](#restaurar-uma-cópia) · [Enviar um livro](#enviar-ao-kindle)
+
+> Este guia acompanha o código desta branch. Os botões podem variar na versão publicada. A recuperação completa em outro Kindle e a sincronização com o Hardcover ainda precisam de validação em aparelho físico.
 
 ## Como funciona
 
@@ -53,7 +51,7 @@ Os arquivos permanecem no Calibre. O aplicativo acessa o Kindle conectado por US
 - **Histórico CSV:** permite mapear cabeçalhos em inglês ou português antes de pré-visualizar arquivos Goodreads, StoryGraph ou Maratona. Só os valores mapeados são guardados; colunas ignoradas e notas privadas são descartadas, e resenhas não são importadas até você mapear a coluna explicitamente. Revise a prévia paginada e candidatos locais no Calibre/Hardcover; salve no computador ou exporte um lote confirmado no formato Goodreads. Nenhuma conta remota é alterada; resenhas mapeadas só entram na exportação se você optar.
 - **Backup e recuperação:** a interface Electron cria snapshots Restic criptografados da biblioteca Calibre, dos dados locais do app e, quando o Kindle está em modo USB, também do dispositivo. Inclui cópia consistente do banco SQLite, configuração e histórico de operações; restaura para uma pasta nova, valida os arquivos e permite revisar a recuperação do perfil local com checkpoint. Backup remoto e recuperação independente ainda não foram validados.
 
-O aplicativo tem três páginas: **Biblioteca**, **Kindle e sincronização** e **Configuração**. Calibre, Hardcover e KOReader continuam sendo fontes diferentes para seus próprios dados.
+O aplicativo tem três páginas: **Biblioteca**, **Kindle e backup** e **Configuração**. Calibre, Hardcover e KOReader continuam sendo fontes diferentes para seus próprios dados.
 
 ## Estado das funcionalidades
 
@@ -79,9 +77,9 @@ As capturas mostram a interface React atual com livros e estados fictícios. Nã
 | --- | --- |
 | ![Biblioteca Calibre no KOReader Ecosystem](docs/images/library-calibre.png) | ![Estantes Hardcover no KOReader Ecosystem](docs/images/library-hardcover.png) |
 
-| Kindle e sincronização | Configuração |
+| Kindle e backup | Configuração |
 | --- | --- |
-| ![Página Kindle e sincronização](docs/images/kindle-sync.png) | ![Configuração do aplicativo](docs/images/settings.png) |
+| ![Página Kindle e backup](docs/images/kindle-sync.png) | ![Configuração do aplicativo](docs/images/settings.png) |
 
 ## Baixar para Windows
 
@@ -91,23 +89,24 @@ No instalador, siga as etapas do Windows. Para usar o ZIP, extraia a pasta intei
 
 ## Primeira configuração
 
-1. Instale o Calibre e confirme o local da sua biblioteca. A configuração local fica em `%LOCALAPPDATA%\KOReaderEcosystem`. Na primeira abertura após atualizar, o app migra o perfil e as credenciais da versão anterior.
-2. Abra **KOReader Ecosystem** e vá a **Configuração**.
-3. Para ver as estantes, crie sua chave nas [configurações de API do Hardcover](https://hardcover.app/account/api), cole-a no campo mascarado do aplicativo e escolha **Conectar**. O aplicativo valida a chave e guarda a credencial no Gerenciador de Credenciais do Windows. O [plugin do KOReader](https://github.com/Billiam/hardcoverapp.koplugin) precisa de configuração própria no aparelho; mantenha essa configuração privada.
-4. Em **Configuração**, cadastre a senha Restic no Gerenciador de Credenciais do Windows e mantenha uma cópia em outro gerenciador. O aplicativo testa a senha contra o repositório antes de substituir uma credencial existente. Confira o destino do backup; a cópia remota e a recuperação independente ainda não foram validadas.
-5. Feche a janela do Calibre antes de adicionar ou editar livros. A biblioteca pode ser lida com o Calibre fechado ou aberto, mas as escritas exigem que ele esteja fechado.
+1. Abra o Calibre pelo menos uma vez para criar a biblioteca. No KOReader Ecosystem, procure um livro pelo título ou autor com **Ctrl+K**. Para trocar o idioma, use **Configuração → Idioma**.
+2. Se o app não localizar a biblioteca, escolha a pasta que contém `metadata.db`, sem abrir o arquivo. O app confere a pasta e reinicia. O seletor preserva bibliotecas já acessíveis. A variável `READING_CALIBRE_LIBRARY` tem prioridade.
+3. Em **Configuração → Senha do backup**, crie uma senha ou informe a original se já tiver backups. Clique em **Salvar no Windows**. Guarde outra cópia da senha fora do computador. Sem ela, não será possível restaurar os arquivos criptografados.
+4. Feche o Calibre e seu servidor de conteúdo antes de gravar alterações ou criar o backup. Em **Kindle e backup**, a opção padrão inclui a biblioteca e os dados locais do aplicativo. **Último backup local** mostra a data e o conteúdo da cópia mais recente. Confira o resultado da verificação ao concluir a operação.
 
-**Local da biblioteca:** Ainda não há um seletor de pastas na primeira execução ([issue #24](https://github.com/bellussi1/koreader-ecosystem/issues/24)). O padrão é `%USERPROFILE%\Biblioteca do calibre`. Para usar outro local, feche o aplicativo e ajuste `calibre_library` em `%LOCALAPPDATA%\KOReaderEcosystem\config.json`, preservando os demais campos. Se o arquivo não existir, crie um objeto JSON como este:
+**Importante.** Uma cópia no mesmo disco não protege contra perda do disco. Para agendar novas cópias, acesse **Configuração → Automação local**. O backup diário não inclui o Kindle. O backup ao conectar por USB exige o aplicativo aberto.
 
-```json
-{ "calibre_library": "C:\\Books\\Calibre Library" }
-```
-
-A variável de ambiente `READING_CALIBRE_LIBRARY`, quando definida, tem prioridade. Não coloque senhas ou chaves de API nesse arquivo.
-
-Nunca publique chaves, senha Restic, arquivos da biblioteca, `metadata.db`, sidecars `.sdr`, logs ou cópias de backup.
+**Hardcover é opcional.** Para consultar estantes, crie uma [chave de API](https://hardcover.app/account/api), cole no campo protegido em **Configuração → Conexão Hardcover** e clique em **Validar e salvar**. O [plugin do KOReader](https://github.com/Billiam/hardcoverapp.koplugin) precisa de configuração separada no leitor.
 
 ## Fluxos de uso
+
+### Importar anotações do KOReader
+
+Conecte o Kindle por USB e mantenha a tela de conexão aberta. Em **Kindle e backup → Histórico e anotações**, clique em **Ler histórico do Kindle**. Confira os livros e avisos. **Confirmar importação local** salva os dados no computador. Alterar o Calibre exige outra revisão. Faça um novo backup depois de importar para incluir o histórico atualizado.
+
+### Restaurar uma cópia
+
+Abra **Kindle e backup → Restaurar arquivos ou recuperar perfil**. Selecione o backup, clique em **Escolher destino** e escolha uma pasta fora da biblioteca ativa e do repositório de backup. Use **Revisar restauração** e **Confirmar restauração**. O app cria uma pasta nova. Confira os arquivos antes de usá-los. [Como recuperar também o perfil](docs/backup-recovery.md).
 
 ### Adicionar ou editar um livro
 
@@ -154,6 +153,8 @@ O repositório versiona código e documentação. Não inclua dados pessoais de 
 
 ## Desenvolvimento
 
+Depois de instalar as dependências abaixo, rode `npm --prefix desktop run demo` para abrir a prévia com hot reload e livros fictícios. Ela não executa backups, transferências nem autenticação real. Não informe credenciais.
+
 O executável Electron empacota a interface React e um sidecar Python. O código Python também conserva a CLI e a aplicação PySide6 para operações ainda não migradas, como prévia KOReader–Calibre e recuperação avançada. Não remova esses módulos sem migrar e validar os fluxos correspondentes.
 
 ### Requisitos de desenvolvimento
@@ -175,7 +176,7 @@ npm --prefix desktop ci
 
 ```powershell
 uv run ruff check src tests
-uv run mypy
+uv run --locked python -m mypy
 npm --prefix desktop run typecheck
 npm --prefix desktop run lint
 npm --prefix desktop run make

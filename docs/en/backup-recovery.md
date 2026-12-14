@@ -13,7 +13,7 @@ On first launch of version 0.2.6, legacy local records are migrated into `applic
 
 ## Create and verify a backup in the app
 
-1. Open **Kindle e sincronização** (Kindle & Sync).
+1. Open **Kindle e backup** (Kindle & backup).
 2. Choose whether to include Calibre and app state. Include the Kindle only when it is connected and detected.
 3. Choose **Criar e verificar backup** (Create and verify backup).
 4. Confirm that Calibre is closed. The app checks the Calibre database, creates the encrypted Restic snapshot, checks the repository, and can restore the snapshot temporarily to compare manifests.
@@ -23,10 +23,10 @@ The app excludes credentials, temporary cache, staging data, and plugin rollback
 ### Reopen a recovered profile
 
 1. Install/open the app on the Windows account where the profile will be used, and keep Calibre closed.
-2. Under **Kindle e sincronização → Backup e restauração** (Kindle & Sync → Backup and recovery), select the snapshot and choose a new parent folder outside the active library and Restic repository. Confirm and wait for validation to finish.
+2. Under **Kindle e backup → Restaurar arquivos ou recuperar perfil** (Kindle & backup → Restore files or recover your profile), select the snapshot and choose a new parent folder outside the active library and Restic repository. Confirm and wait for validation to finish.
 3. Under **Recuperar perfil local** (Recover local profile), select the newly restored folder. Check the schema version and preview counts; continue only if they match the state you expect.
 4. Confirm **Revisar e recuperar perfil** (Review and recover profile). The app checkpoints the previous profile under `%LOCALAPPDATA%\KOReaderEcosystem\profile-recovery-checkpoints\<checkpoint-id>` and replaces only `config.json` and `application-state.sqlite3` in the active profile. The restore folder, Calibre library, and Kindle are not modified.
-5. Click **Reiniciar agora** (Restart now). If automatic restart fails, close and reopen KOReader Ecosystem. In **Configuração** (Settings), confirm the Calibre library is connected; in **Kindle e sincronização** (Kindle & Sync), confirm the expected local history is present. Keep the restore folder and checkpoint until these checks are complete.
+5. Click **Reiniciar agora** (Restart now). If automatic restart fails, close and reopen KOReader Ecosystem. In **Configuração** (Settings), confirm the Calibre library is connected; in **Kindle e backup** (Kindle & backup), confirm the expected local history is present. Keep the restore folder and checkpoint until these checks are complete.
 
 Profile recovery reinstalls app configuration and its local database, but retains the Calibre and Restic paths saved in the snapshot. On the same computer, those paths must still be available. The restored Calibre copy remains separate and is not selected automatically as the active library. If a saved path is missing or the library was moved, stop before editing books or creating backups: the Electron version does not yet provide Calibre/Restic path selection in its UI. Do not restore over the old library. The Restic password and Hardcover token are not imported; they remain in Windows Credential Manager and must be available in that Windows account.
 

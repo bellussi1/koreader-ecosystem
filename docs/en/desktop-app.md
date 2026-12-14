@@ -2,14 +2,14 @@
 
 [English](desktop-app.md) | [Português (Brasil)](../desktop-app.md)
 
-This guide describes the Electron app in version `0.3.8`. The interface supports English and Brazilian Portuguese. Choose **Settings → Interface language**; on first launch, the app follows the Windows language.
+This guide covers the development interface based on version `0.3.8`. The interface supports English and Brazilian Portuguese. Choose **Settings → Interface language**; on first launch, the app follows the Windows language.
 
 ## Setup
 
 1. Install Calibre and confirm where its library is stored.
 2. Open **KOReader Ecosystem** and choose **Settings**.
-3. To view Hardcover shelves, enter your own API key in the masked field and choose **Connect**. The app validates the key and stores it in Windows Credential Manager.
-4. Configure the Restic password in **Settings**. Keep a separate copy in a password manager.
+3. To view Hardcover shelves, enter your own API key in the masked field and choose **Validate and save**. The app validates the key and stores it in Windows Credential Manager.
+4. Configure the Restic password in **Settings → Backup password**. Keep a separate copy in a password manager.
 5. Close Calibre before adding or editing books. The app can read the library while Calibre is open, but writes require it to be closed.
 
 ## Calibre library
@@ -66,7 +66,7 @@ Journal entries and ratings remain manual actions. Reflowable EPUB page counts o
 
 ## Import KOReader history locally
 
-With the Kindle connected in USB mode, **KOReader & sync** can read a temporary copy of KOReader's `statistics.sqlite3` and `.sdr` reading metadata. Preview is read-only on the device. It shows available page events, position and progress, status, rating, note, and annotation count. Only **Import local history** confirms and saves the data to the app's private SQLite database.
+With the Kindle connected in USB mode, **Kindle & backup** can read a temporary copy of KOReader's `statistics.sqlite3` and `.sdr` reading metadata. Preview is read-only on the device. It shows available page events, position and progress, status, rating, note, and annotation count. Only **Import locally** confirms and saves the data to the app's private SQLite database.
 
 KOReader does not store session IDs. The app groups events separated by up to 30 minutes and labels those sessions as **estimated**. The import stays on this computer; it does not send or update Hardcover data. The KOReader–Hardcover plugin's online sync remains separate and runs from the Kindle over Wi-Fi.
 
@@ -90,7 +90,7 @@ This validation is still pending. Use a test EPUB whose local edition has been i
 ## Backup and availability
 
 - Calibre writes and Kindle transfers require a backup before changing data.
-- On **KOReader & sync**, create Restic snapshots of the Calibre library and allowlisted app state, including `application-state.sqlite3` with imported KOReader history and the local Hardcover request timestamp ledger; include the Kindle when detected and selected.
+- On **Kindle & backup**, create Restic snapshots of the Calibre library and allowlisted app state, including `application-state.sqlite3` with imported KOReader history and the local Hardcover request timestamp ledger; include the Kindle when detected and selected.
 - Backup creation requires Calibre to be closed and the Calibre database to pass integrity validation. Verification restores the snapshot temporarily and compares manifests.
 - Restore creates a new folder and validates it. It never replaces the active library. Version 0.2.8 can preview and restore the app profile from a verified restore folder after explicit confirmation; it checkpoints the active profile, leaves credentials in Windows Credential Manager, and requires an app restart.
 - The Restic password is stored in Windows Credential Manager. A replacement password is checked against the repository before saving.

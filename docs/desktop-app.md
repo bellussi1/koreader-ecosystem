@@ -1,12 +1,12 @@
 # Guia do aplicativo Windows
 
-Este guia descreve a versão Electron **0.3.8**. Consulte a [página de Releases](https://github.com/bellussi1/koreader-ecosystem/releases) para os instaladores disponíveis.
+Este guia acompanha a interface em desenvolvimento sobre a versão **0.3.8**. Consulte a [página de Releases](https://github.com/bellussi1/koreader-ecosystem/releases) para os instaladores disponíveis.
 
 ## Preparar
 
 1. Abra **KOReader Ecosystem** pelo menu Iniciar ou pelo atalho da Área de Trabalho.
 2. Deixe a janela do Calibre fechada quando for adicionar ou editar livros. O aplicativo usa as ferramentas oficiais do Calibre e cria um snapshot Restic antes de gravar.
-3. Abra **Configuração** e conecte uma chave nova do Hardcover. A chave é validada e guardada no Gerenciador de Credenciais do Windows. Chaves que foram coladas em conversas devem ser revogadas no Hardcover.
+3. Para ver as estantes opcionais, abra **Configuração** e conecte uma chave nova do Hardcover. A chave é validada e guardada no Gerenciador de Credenciais do Windows. Chaves que foram coladas em conversas devem ser revogadas no Hardcover.
 4. Aguarde a carga das estantes. Sem conexão Hardcover, a biblioteca Calibre continua disponível.
 
 ## Biblioteca Calibre
@@ -24,7 +24,7 @@ O cartão **Lendo agora** mostra o registro de leitura atual que teve a atualiza
 
 Se uma ação do Hardcover ficar pendente após uma falha, abra **Configuração → Conexão Hardcover**. A fila separa ações seguras das que exigem conferência. **Processar até 4 ações seguras** pede confirmação antes do envio; as demais permanecem na fila. A tela de revisão mostra ação, livro (quando disponível no cache), estado e horário, mas nunca o texto das notas de diário. Confira a conta Hardcover e escolha **Já aparece no Hardcover** ou **Encerrar sem confirmar**. A escolha só fecha o item local e não altera a conta. Ações nunca enviadas são enviadas uma vez; um início de leitura ou nota de diário com envio incerto não é repetido para evitar duplicatas. Atualizações incertas de uma leitura existente e de avaliação podem ser repetidas com segurança.
 
-Em **Kindle e sincronização**, o aplicativo mostra a última consulta bem-sucedida às estantes nesta sessão e avisa quando a consulta atual falha. Esse horário confirma que o aplicativo leu o Hardcover; não confirma o envio do progresso pelo Kindle. O envio ocorre do KOReader via Wi-Fi e só pode ser conferido no próprio Hardcover.
+Em **Kindle e backup**, o aplicativo mostra a última consulta bem-sucedida às estantes nesta sessão e avisa quando a consulta atual falha. Esse horário confirma que o aplicativo leu o Hardcover; não confirma o envio do progresso pelo Kindle. O envio ocorre do KOReader via Wi-Fi e só pode ser conferido no próprio Hardcover.
 
 ## Histórico CSV
 
@@ -42,7 +42,7 @@ Os cards do Calibre e do Hardcover ficam em estantes separadas; ainda não há v
 
 ## Enviar ao Kindle
 
-1. Conecte o Kindle por USB e espere a tela **USB conectado**. Abra **Kindle e sincronização** para iniciar a detecção a cada 15 segundos ou use **Verificar agora**. Com o backup ao conectar ativado, a detecção continua nas demais telas. Feche o KOReader durante a transferência e não desconecte o cabo.
+1. Conecte o Kindle por USB e espere a tela **USB conectado**. Abra **Kindle e backup** para iniciar a detecção a cada 15 segundos ou use **Verificar agora**. Com o backup ao conectar ativado, a detecção continua nas demais telas. Feche o KOReader durante a transferência e não desconecte o cabo.
 2. Na estante **Calibre**, escolha **Enviar** no livro desejado.
 3. Escolha um formato já presente no Calibre e revise o nome que ficará no Kindle.
 4. Confirme **Fazer backup verificado e enviar**. O aplicativo cria e verifica um snapshot Restic da biblioteca e do Kindle, copia apenas o arquivo escolhido para `documents/Books` e tenta reler a cópia para comparar SHA-256.
@@ -58,7 +58,7 @@ Para atualizar progresso, datas de início/fim e status pelo KOReader, o Kindle 
 
 ## Importar histórico local do KOReader
 
-Com o Kindle conectado em modo USB, **Kindle e sincronização** pode ler uma cópia temporária de `statistics.sqlite3` e dos metadados de leitura `.sdr` do KOReader. A prévia não grava no Kindle. Ela mostra eventos de página, posição e progresso disponíveis, status, avaliação, nota e quantidade de anotações. Só **Importar histórico local** confirma e grava os dados no SQLite privado do aplicativo.
+Com o Kindle conectado em modo USB, **Kindle e backup** pode ler uma cópia temporária de `statistics.sqlite3` e dos metadados de leitura `.sdr` do KOReader. A prévia não grava no Kindle. Ela mostra eventos de página, posição e progresso disponíveis, status, avaliação, nota e quantidade de anotações. Só **Confirmar importação local** confirma e grava os dados no SQLite privado do aplicativo.
 
 O KOReader não registra IDs de sessão. O app agrupa eventos separados por até 30 minutos e identifica essas sessões como **estimadas**. A importação fica no computador e não envia nem atualiza dados no Hardcover. A sincronização online do plugin KOReader–Hardcover continua sendo um fluxo separado, feito pelo Kindle via Wi-Fi.
 
@@ -82,7 +82,7 @@ Esta validação ainda está pendente. Faça-a com um EPUB de teste cuja ediçã
 ## Backups e disponibilidade
 
 - Alterações Calibre e envio ao Kindle exigem backup local antes da escrita.
-- Em **Kindle e sincronização**, crie snapshots Restic da biblioteca Calibre e do estado local do app ou, quando detectado, também do Kindle. No código em desenvolvimento, o estado allowlisted inclui `application-state.sqlite3`, onde fica o histórico KOReader importado, além da configuração sem credenciais, do contador Hardcover (somente timestamps) e do histórico operacional sanitizado. O backup exige o Calibre fechado e `metadata.db` íntegro; a verificação restaura temporariamente o snapshot e compara os arquivos.
+- Em **Kindle e backup**, crie snapshots Restic da biblioteca Calibre e do estado local do app ou, quando detectado, também do Kindle. No código em desenvolvimento, o estado allowlisted inclui `application-state.sqlite3`, onde fica o histórico KOReader importado, além da configuração sem credenciais, do contador Hardcover (somente timestamps) e do histórico operacional sanitizado. O backup exige o Calibre fechado e `metadata.db` íntegro; a verificação restaura temporariamente o snapshot e compara os arquivos.
 - A restauração do Electron cria uma pasta nova dentro do diretório escolhido, valida o manifesto e mostra o caminho de destino. Ela não substitui a biblioteca ativa nem aplica automaticamente o estado recuperado ao perfil atual.
 - A senha pode ser cadastrada em **Configuração** e fica no Gerenciador de Credenciais do Windows. Ao trocar uma senha já usada, o aplicativo testa a candidata contra o repositório antes de gravá-la; se falhar, conserva a credencial anterior.
 - O destino remoto R2/S3 continua adiado até a escolha de um destino e a validação de uma restauração independente fora deste computador. O repositório Restic atual permanece no mesmo computador e não protege contra perda do disco físico.
