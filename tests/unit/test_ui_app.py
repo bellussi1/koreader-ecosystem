@@ -14,13 +14,13 @@ from koreader_ecosystem.ui.app import NAV_SECTIONS, MainWindow, create_applicati
 
 
 class StubServices:
-    def __init__(self) -> None:
+    def __init__(self, state_root: Path) -> None:
         self.private_token = "PRIVATE_TOKEN_SENTINEL"
         self.private_path = r"C:\private\library"
         self.config = AppConfig(
             calibre_library=Path(self.private_path),
             restic_repository=Path(r"C:\private\repository"),
-            state_root=Path(r"C:\private\state"),
+            state_root=state_root,
         )
         self.hardcover_ready = False
 
@@ -30,8 +30,10 @@ def qapp() -> QApplication:
     return QApplication.instance() or QApplication([])
 
 
-def test_main_window_has_approved_sections_and_starts_at_home(qapp: QApplication) -> None:
-    window = MainWindow(StubServices())  # type: ignore[arg-type]
+def test_main_window_has_approved_sections_and_starts_at_home(
+    tmp_path: Path, qapp: QApplication
+) -> None:
+    window = MainWindow(StubServices(tmp_path))  # type: ignore[arg-type]
 
     navigation = window.findChild(QListWidget, "mainNavigation")
 
@@ -49,16 +51,18 @@ def test_main_window_has_approved_sections_and_starts_at_home(qapp: QApplication
     assert window.findChild(QStackedWidget, "mainPages").currentIndex() == 1  # type: ignore[union-attr]
 
 
-def test_main_window_does_not_render_secrets_or_private_paths(qapp: QApplication) -> None:
-    window = MainWindow(StubServices())  # type: ignore[arg-type]
+def test_main_window_does_not_render_secrets_or_private_paths(
+    tmp_path: Path, qapp: QApplication
+) -> None:
+    window = MainWindow(StubServices(tmp_path))  # type: ignore[arg-type]
     visible_text = " ".join(widget.text() for widget in window.home_page.findChildren(QLabel))
 
     assert "PRIVATE_TOKEN_SENTINEL" not in visible_text
     assert r"C:\private\library" not in visible_text
 
 
-def test_main_window_uses_the_project_icon(qapp: QApplication) -> None:
-    window = MainWindow(StubServices())  # type: ignore[arg-type]
+def test_main_window_uses_the_project_icon(tmp_path: Path, qapp: QApplication) -> None:
+    window = MainWindow(StubServices(tmp_path))  # type: ignore[arg-type]
 
     assert not window.windowIcon().isNull()
     assert [size.width() for size in window.windowIcon().availableSizes()] == [
@@ -73,9 +77,10 @@ def test_main_window_uses_the_project_icon(qapp: QApplication) -> None:
 
 
 def test_toolbar_statuses_remain_visible_at_wide_and_compact_widths(
+    tmp_path: Path,
     qapp: QApplication,
 ) -> None:
-    window = MainWindow(StubServices())  # type: ignore[arg-type]
+    window = MainWindow(StubServices(tmp_path))  # type: ignore[arg-type]
     window.resize(1280, 860)
     window.show()
     qapp.processEvents()
@@ -95,8 +100,10 @@ def test_toolbar_statuses_remain_visible_at_wide_and_compact_widths(
     window.close()
 
 
-def test_create_application_accepts_services_without_optional_tools(qapp: QApplication) -> None:
-    result = create_application([], services=StubServices(), show=False)  # type: ignore[arg-type]
+def test_create_application_accepts_services_without_optional_tools(
+    tmp_path: Path, qapp: QApplication
+) -> None:
+    result = create_application([], services=StubServices(tmp_path), show=False)  # type: ignore[arg-type]
 
     assert result == 0
 
