@@ -658,7 +658,7 @@ def test_koreader_calibre_preview_stages_only_reading_data(
         "stage_kindle",
         lambda *_: (_ for _ in ()).throw(AssertionError("full device staging is unnecessary")),
     )
-    monkeypatch.setattr(services, "require_calibre_closed", lambda *_: None)
+    monkeypatch.setattr(services, "_running_process_names", lambda: ())
     monkeypatch.setattr(services, "_check_calibre_integrity", lambda *_: None)
     monkeypatch.setattr(services, "load_calibre_catalog", lambda *_: ())
     monkeypatch.setattr(
@@ -698,7 +698,7 @@ def test_koreader_calibre_apply_stages_only_reading_data(
         "stage_kindle",
         lambda *_: (_ for _ in ()).throw(AssertionError("full device staging is unnecessary")),
     )
-    monkeypatch.setattr(services, "require_calibre_closed", lambda *_: None)
+    monkeypatch.setattr(services, "_running_process_names", lambda: ())
     monkeypatch.setattr(services, "_check_calibre_integrity", lambda *_: None)
     monkeypatch.setattr(services, "apply_preview", apply)
 
