@@ -46,6 +46,7 @@ type SortDirection = "asc" | "desc";
 type ViewMode = "cards" | "shelf";
 type RatingFilter = "all" | "rated" | "unrated";
 
+const EMPTY_HARDCOVER: HardcoverBook[] = [];
 const ROWS_PER_PAGE = 2;
 const CALIBRE_LANGUAGE_OPTIONS = [
   ["por", "PT-BR"], ["eng", "ENG"], ["spa", "SPA"], ["fra", "FRA"], ["deu", "DEU"],
@@ -184,6 +185,16 @@ function hardcoverSearchText(book: HardcoverBook): string {
   );
 }
 
+function inShelf(book: HardcoverBook, shelf: Shelf): boolean {
+  switch (shelf) {
+    case "want": return book.status_id === 1;
+    case "reading": return book.status_id === 2;
+    case "read": return book.status_id === 3;
+    case "other": return ![1, 2, 3].includes(book.status_id);
+    default: return shelf === "hardcover";
+  }
+}
+
 function isDigitalEdition(book: HardcoverBook): boolean {
   const format = book.edition_format?.normalize("NFKD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("en-US") ?? "";
   return /\b(ebook|e-book|kindle|digital|epub|mobi|azw)\b/.test(format);
@@ -227,9 +238,12 @@ function formatReadingDate(value: string | null | undefined, language: UiLanguag
   return Number.isNaN(date.getTime()) ? null : new Intl.DateTimeFormat(getUiLocale(language), { dateStyle: "medium" }).format(date);
 }
 
+const facetCollator = new Intl.Collator("pt-BR", { sensitivity: "base" });
+const bookCollator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
+
 function uniqueOptions(values: Array<string | null | undefined>): string[] {
   return [...new Set(values.map((value) => value?.trim()).filter((value): value is string => Boolean(value)))]
-    .sort((left, right) => left.localeCompare(right, "pt-BR", { sensitivity: "base" }));
+    .sort(facetCollator.compare);
 }
 
 function latestReadDate(book: HardcoverBook): string | null {
@@ -281,7 +295,7 @@ function sortItems(items: CatalogItem[], order: SortOrder, direction: SortDirect
     if (rightValue === null) return -1;
     const comparison = typeof leftValue === "number" && typeof rightValue === "number"
       ? leftValue - rightValue
-      : String(leftValue).localeCompare(String(rightValue), "pt-BR", { numeric: true, sensitivity: "base" });
+      : bookCollator.compare(String(leftValue), String(rightValue));
     return direction === "asc" ? comparison : -comparison;
   });
 }
@@ -322,7 +336,7 @@ export function LibraryPage({
   language = "pt-BR",
   books,
   status,
-  hardcoverBooks = [],
+  hardcoverBooks = EMPTY_HARDCOVER,
   hardcoverCurrent = null,
   hardcoverStatus = "unconfigured",
   hardcoverSource = null,
@@ -435,72 +449,66 @@ export function LibraryPage({
     other: matchingHardcoverBooks.filter((book) => ![1, 2, 3].includes(book.status_id)).length,
   }), [books.length, matchingHardcoverBooks]);
 
-  const indexedItems = useMemo<CatalogItem[]>(() => {
-    if (shelf === "calibre") {
-      return books
-        .filter((book) => {
-          if (calibreFilters.format !== "all" && !book.formats?.some((format) => displayFormat(format) === calibreFilters.format)) return false;
-          if (calibreFilters.language !== "all" && !book.languages?.includes(calibreFilters.language)) return false;
-          if (calibreFilters.series !== "all" && book.series !== calibreFilters.series) return false;
-          if (calibreFilters.publisher !== "all" && book.publisher !== calibreFilters.publisher) return false;
-          if (calibreFilters.tag !== "all" && !book.tags?.includes(calibreFilters.tag)) return false;
-          return true;
-        })
-        .map((book) => ({ kind: "calibre", book, searchText: calibreSearchText(book) }));
-    }
-    const shelfBooks = matchingHardcoverBooks.filter((book) => {
-      if (shelf === "hardcover") return true;
-      if (shelf === "want") return book.status_id === 1;
-      if (shelf === "reading") return book.status_id === 2;
-      if (shelf === "read") return book.status_id === 3;
-      return ![1, 2, 3].includes(book.status_id);
+  const isCalibre = shelf === "calibre";
+  const activeBooks = isCalibre ? books : matchingHardcoverBooks;
+  const items = useMemo<CatalogItem[]>(() => activeBooks.map(book =>
+    "uuid" in book
+      ? { kind: "calibre", book, searchText: calibreSearchText(book) }
+      : { kind: "hardcover", book, searchText: hardcoverSearchText(book) }),
+  [activeBooks]);
+  const sortedItems = useMemo(() => sortItems(items, sortOrder, sortDirection),
+    [items, sortOrder, sortDirection]);
+
+  const indexedItems = useMemo(() => {
+    if (isCalibre && Object.values(calibreFilters).every(value => value === "all")) return sortedItems;
+    return sortedItems.filter(item => {
+      if (item.kind === "hardcover") return inShelf(item.book, shelf);
+      const { book } = item;
+      return (calibreFilters.format === "all" || book.formats?.some(format => displayFormat(format) === calibreFilters.format))
+        && (calibreFilters.language === "all" || book.languages?.includes(calibreFilters.language))
+        && (calibreFilters.series === "all" || book.series === calibreFilters.series)
+        && (calibreFilters.publisher === "all" || book.publisher === calibreFilters.publisher)
+        && (calibreFilters.tag === "all" || book.tags?.includes(calibreFilters.tag));
     });
-    return shelfBooks.map((book) => ({ kind: "hardcover", book, searchText: hardcoverSearchText(book) }));
-  }, [books, calibreFilters, matchingHardcoverBooks, shelf]);
+  }, [sortedItems, isCalibre, calibreFilters, shelf]);
 
   const terms = useMemo(
     () => normalizeSearchText(search).trim().split(/\s+/).filter(Boolean),
     [search],
   );
 
-  const visibleItems = useMemo(() => {
-    const filtered = terms.length === 0
-      ? indexedItems
-      : indexedItems.filter(({ searchText }) => terms.every((term) => searchText.includes(term)));
-    return sortItems(filtered, sortOrder, sortDirection);
-  }, [indexedItems, sortDirection, sortOrder, terms]);
+  const visibleItems = useMemo(() => terms.length === 0
+    ? indexedItems
+    : indexedItems.filter(({ searchText }) => terms.every(term => searchText.includes(term))),
+  [indexedItems, terms]);
+  const hasItems = visibleItems.length > 0;
 
   useLayoutEffect(() => {
     const grid = gridRef.current;
     if (!grid) return;
     const measure = () => {
       const width = grid.getBoundingClientRect().width;
-      const minColumnWidth = viewMode === "shelf" ? 142 : 194;
+      const minColumnWidth = viewMode === "shelf" ? (width < 460 ? 152 : 185) : 194;
       setColumns(Math.min(viewMode === "shelf" ? 9 : 6, Math.max(1, Math.floor((width + 14) / minColumnWidth))));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(grid);
     return () => observer.disconnect();
-  }, [shelf, status, hardcoverStatus, viewMode]);
-
-  const gridRows = useMemo(() => {
-    const result: CatalogItem[][] = [];
-    for (let index = 0; index < visibleItems.length; index += columns) {
-      result.push(visibleItems.slice(index, index + columns));
-    }
-    return result;
-  }, [columns, visibleItems]);
+  }, [hasItems, viewMode]);
 
   const paginationContext = JSON.stringify([
     shelf, search, sortOrder, sortDirection, viewMode, columns, calibreFilters, hardcoverFilters,
   ]);
-  const pageCount = Math.max(1, Math.ceil(gridRows.length / ROWS_PER_PAGE));
+  const pageCount = Math.max(1, Math.ceil(visibleItems.length / (columns * ROWS_PER_PAGE)));
   const requestedPage = pagination.context === paginationContext ? pagination.page : 0;
   const currentPage = Math.min(requestedPage, pageCount - 1);
-  const pageRows = gridRows.slice(currentPage * ROWS_PER_PAGE, (currentPage + 1) * ROWS_PER_PAGE);
   const pageStart = currentPage * ROWS_PER_PAGE * columns + 1;
   const pageEnd = Math.min((currentPage + 1) * ROWS_PER_PAGE * columns, visibleItems.length);
+  const pageRows: CatalogItem[][] = [];
+  for (let i = pageStart - 1; i < pageEnd; i += columns) {
+    pageRows.push(visibleItems.slice(i, i + columns));
+  }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -544,13 +552,10 @@ export function LibraryPage({
   const activeFilterCount = shelf === "calibre"
     ? Object.values(calibreFilters).filter((value) => value !== "all").length
     : Number(hardcoverFilters.digitalOnly) + Number(hardcoverFilters.format !== "all") + Number(hardcoverFilters.rating !== "all");
-  const sourceShelfCount = shelf === "calibre"
+  const sourceShelfCount = useMemo(() => shelf === "calibre"
     ? books.length
-    : hardcoverBooks.filter((book) => shelf === "hardcover"
-      || (shelf === "want" && book.status_id === 1)
-      || (shelf === "reading" && book.status_id === 2)
-      || (shelf === "read" && book.status_id === 3)
-      || (shelf === "other" && ![1, 2, 3].includes(book.status_id))).length;
+    : hardcoverBooks.filter(book => inShelf(book, shelf)).length,
+  [books.length, hardcoverBooks, shelf]);
   const bookCount = search.trim() || activeFilterCount > 0
     ? language === "en" ? `${visibleItems.length.toLocaleString(getUiLocale(language))} ${visibleItems.length === 1 ? "result" : "results"}` : formatCount(visibleItems.length, "resultado", "resultados", language)
     : language === "en" ? `${activeCount.toLocaleString(getUiLocale(language))} ${activeCount === 1 ? "book" : "books"}` : formatCount(activeCount, "livro", "livros", language);

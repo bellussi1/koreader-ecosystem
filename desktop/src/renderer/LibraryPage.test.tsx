@@ -34,6 +34,17 @@ function book(bookId: number, title: string, authors: string[]): CalibreBook {
 }
 
 describe("LibraryPage", () => {
+  it("keeps numeric order without sorting again for each search", () => {
+    const books = [10, 2].map(id => book(id, "Livro " + id, ["Autora"]));
+    render(<LibraryPage books={books} status="ready" />);
+    const sorts = vi.spyOn(Array.prototype, "sort");
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "livro" } });
+    const sortedBooks = sorts.mock.instances.some(items => Array.isArray(items) && items[0]?.kind === "calibre");
+    sorts.mockRestore();
+    expect(sortedBooks).toBe(false);
+    expect(screen.getAllByRole("listitem")[0].textContent).toContain("Livro 2");
+  });
+
   it("localizes the main library controls in English", () => {
     render(<LibraryPage language="en" books={[]} status="ready" />);
 
