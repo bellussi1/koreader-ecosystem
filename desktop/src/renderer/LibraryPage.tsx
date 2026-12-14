@@ -16,7 +16,6 @@ import {
   LayoutGrid,
   Pencil,
   FolderOpen,
-  RefreshCw,
   Search,
   Send,
   ShieldCheck,
@@ -103,6 +102,7 @@ interface LibraryPageProps {
   onRemoveBook?: (bookId: number) => Promise<void>;
   onSendBook?: (bookId: number, format: KindleFormat, filename: string) => Promise<KindleTransfer>;
   onChooseLibrary?: () => Promise<boolean>;
+  onOpenSettings?: () => void;
   onRetry?: () => void;
   onRetryHardcover?: () => void;
   platformCsv?: ReadingApi["platformCsv"];
@@ -351,6 +351,7 @@ export function LibraryPage({
   onRemoveBook,
   onSendBook,
   onChooseLibrary,
+  onOpenSettings,
   onRetry,
   onRetryHardcover,
   platformCsv,
@@ -360,7 +361,10 @@ export function LibraryPage({
   const [search, setSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<SortOrder>("title");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
-  const [viewMode, setViewMode] = useState<ViewMode>("cards");
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    try { return localStorage.getItem("library.view") === "cards" ? "cards" : "shelf"; }
+    catch { return "shelf"; }
+  });
   const [pagination, setPagination] = useState({ context: "", page: 0 });
   const [selectingBooks, setSelectingBooks] = useState(false);
   const [selectedBookIds, setSelectedBookIds] = useState<Set<number>>(() => new Set());
@@ -407,13 +411,6 @@ export function LibraryPage({
       document.body.style.overflow = previousOverflow;
     };
   }, [importBatch, editingBook, sendingBook, removingBook, bulkTagsDialog, platformCsvOpen]);
-
-  useEffect(() => {
-    if (shelf !== "calibre") {
-      setSelectingBooks(false);
-      setSelectedBookIds(new Set());
-    }
-  }, [shelf]);
 
   const currentReading = useMemo(
     () => hardcoverCurrent ?? hardcoverBooks.find((book) => book.status_id === 2) ?? null,
@@ -564,6 +561,16 @@ export function LibraryPage({
     ? language === "en" ? `${visibleItems.length.toLocaleString(getUiLocale(language))} ${visibleItems.length === 1 ? "result" : "results"}` : formatCount(visibleItems.length, "resultado", "resultados", language)
     : language === "en" ? `${activeCount.toLocaleString(getUiLocale(language))} ${activeCount === 1 ? "book" : "books"}` : formatCount(activeCount, "livro", "livros", language);
 
+  function switchShelf(next: Shelf) {
+    if (next === shelf) return;
+    setShelf(next);
+    setSearch("");
+    setSortOrder("title");
+    setSortDirection("asc");
+    setSelectingBooks(false);
+    setSelectedBookIds(new Set());
+  }
+
   function clearCurrentFilters() {
     if (shelf === "calibre") {
       setCalibreFilters({ format: "all", language: "all", series: "all", publisher: "all", tag: "all" });
@@ -613,17 +620,11 @@ export function LibraryPage({
     <section className="library-page" aria-labelledby="library-title">
       <div className="page-heading">
         <div className="page-heading-copy">
-          <span className="eyebrow">{tx("SUA BIBLIOTECA")}</span>
           <h1 id="library-title">{tx("Biblioteca")}</h1>
-          <p>{tx("Calibre e Hardcover, com cada informação na sua fonte.")}</p>
         </div>
         <div className="library-heading-actions">
-          <div className={`source-chip${hardcoverStatus === "ready" ? " source-chip-ready" : ""}`}>
-            <span className="source-indicator" aria-hidden="true" />
-            <span>{hardcoverStatus === "ready" ? hardcoverSource === "cache" ? tx("Hardcover · cache local") : tx("Hardcover conectado") : tx("Hardcover não conectado")}</span>
-          </div>
           {hardcoverSource === "cache" && hardcoverFetchedAt ? <small className="source-cache-note">{language === "en" ? `Cache saved at ${formatSourceDate(hardcoverFetchedAt, language)} · may be out of date` : `Cache salvo em ${formatSourceDate(hardcoverFetchedAt, language)} · pode estar desatualizado`}</small> : null}
-          {shelf === "calibre" && onSelectImport ? (
+          {isCalibre && status === "ready" && onSelectImport ? (
             <UiButton
               className="button-primary add-book-button"
               type="button"
@@ -645,26 +646,26 @@ export function LibraryPage({
         </div>
       </div>
 
-      <CurrentReadingCard
-        language={language}
-        book={currentReading}
-        status={hardcoverStatus}
-        onRetry={onRetryHardcover}
-      />
+      {currentReading && <CurrentReadingCard language={language} book={currentReading} />}
 
       <div className="shelf-switcher" role="tablist" aria-label={tx("Estantes e biblioteca")}>
-        {shelfLabels.map(({ id, label }) => (
+        {shelfLabels.map(({ id, label }, index) => (
           <UiButton
             key={id}
             type="button"
             role="tab"
             aria-selected={shelf === id}
             className={`shelf-tab${shelf === id ? " is-active" : ""}`}
-            onClick={() => {
-              setShelf(id);
-              setSearch("");
-              setSortOrder("title");
-              setSortDirection("asc");
+            tabIndex={shelf === id ? 0 : -1}
+            onClick={() => switchShelf(id)}
+            onKeyDown={(event) => {
+              const n = shelfLabels.length;
+              const next = { ArrowLeft: (index + n - 1) % n, ArrowRight: (index + 1) % n, Home: 0, End: n - 1 };
+              const target = next[event.key as keyof typeof next];
+              if (typeof target !== "number") return;
+              event.preventDefault();
+              switchShelf(shelfLabels[target].id);
+              event.currentTarget.parentElement?.querySelectorAll("button")[target]?.focus();
             }}
           >
             <span>{label}</span>
@@ -673,6 +674,7 @@ export function LibraryPage({
         ))}
       </div>
 
+      {(isCalibre ? status === "ready" : hardcoverStatus === "ready") && (
       <div className="library-toolbar">
         <div className="library-toolbar-actions">
           <div className="sort-field sort-field-primary">
@@ -757,16 +759,18 @@ export function LibraryPage({
           type="button"
           aria-label={`${tx("Alternar para visualização em")} ${tx(viewMode === "cards" ? "capas" : "cards")}`}
           aria-pressed={viewMode === "shelf"}
-          onClick={() => setViewMode((current) => current === "cards" ? "shelf" : "cards")}
+          onClick={() => {
+            const next = viewMode === "cards" ? "shelf" : "cards";
+            setViewMode(next);
+            try { localStorage.setItem("library.view", next); }
+            catch { /* The view still works without persistent storage. */ }
+          }}
         >
           {viewMode === "cards" ? <LayoutGrid size={16} aria-hidden="true" /> : <BookOpen size={16} aria-hidden="true" />}
           <span>{viewMode === "cards" ? tx("Cards") : tx("Capas")}</span>
         </UiButton>
-        <p className="catalog-count" aria-live="polite">{bookCount}</p>
-      </div>
+        {isCalibre && books.length > 0 && onEditTagsBatch ? (
 
-      {shelf === "calibre" && onEditTagsBatch ? (
-        <div className="bulk-selection-bar">
           <UiButton
             className="button-secondary bulk-selection-toggle"
             type="button"
@@ -778,33 +782,36 @@ export function LibraryPage({
           >
             {tx(selectingBooks ? "Sair da seleção" : "Selecionar vários")}
           </UiButton>
-          {selectingBooks ? (
+        ) : null}
+        <p className="catalog-count" aria-live="polite">{bookCount}</p>
+      </div>
+      )}
+
+      {isCalibre && selectingBooks && books.length > 0 && onEditTagsBatch ? (
+        <div className="bulk-selection-bar">
+          <span className="bulk-selection-count">{selectedBookIds.size} {tx("selecionados")}</span>
+          <UiButton
+            className="button-secondary"
+            type="button"
+            disabled={visibleItems.length === 0}
+            onClick={() => setSelectedBookIds(new Set(pageRows.flat().flatMap((item) =>
+              item.kind === "calibre" ? [item.book.book_id] : [],
+            )))}
+          >
+            {tx("Selecionar página")}
+          </UiButton>
+          {selectedBookIds.size > 0 ? (
             <>
-              <span className="bulk-selection-count">{selectedBookIds.size} {tx("selecionados")}</span>
-              <UiButton
-                className="button-secondary"
-                type="button"
-                disabled={visibleItems.length === 0}
-                onClick={() => setSelectedBookIds(new Set(pageRows.flat().flatMap((item) =>
-                  item.kind === "calibre" ? [item.book.book_id] : [],
-                )))}
-              >
-                {tx("Selecionar página")}
+              <UiButton className="button-secondary" type="button" onClick={() => setSelectedBookIds(new Set())}>
+                {tx("Limpar")}
               </UiButton>
-              {selectedBookIds.size > 0 ? (
-                <>
-                  <UiButton className="button-secondary" type="button" onClick={() => setSelectedBookIds(new Set())}>
-                    {tx("Limpar")}
-                  </UiButton>
-                  <UiButton
-                    className="button-primary"
-                    type="button"
-                    onClick={() => { setActionError(null); setBulkTagsDialog(true); }}
-                  >
-                    {tx("Editar tags")} ({selectedBookIds.size})
-                  </UiButton>
-                </>
-              ) : null}
+              <UiButton
+                className="button-primary"
+                type="button"
+                onClick={() => { setActionError(null); setBulkTagsDialog(true); }}
+              >
+                {tx("Editar tags")} ({selectedBookIds.size})
+              </UiButton>
             </>
           ) : null}
         </div>
@@ -854,15 +861,17 @@ export function LibraryPage({
             <strong>{tx(hardcoverStatus === "unconfigured" ? "Conecte o Hardcover para ver esta estante" : "Não foi possível atualizar o Hardcover")}</strong>
             <p>{tx(hardcoverStatus === "unconfigured" ? "Configure sua chave em Configuração. A lista do Calibre não depende dela." : "Falhas temporárias são tentadas novamente automaticamente. Se persistir, confira a chave e a conexão; o Calibre continua disponível.")}</p>
           </div>
+          {hardcoverStatus === "unconfigured" && onOpenSettings && (
+            <UiButton className="button-primary" type="button" onClick={onOpenSettings}>{tx("Conectar Hardcover")}</UiButton>
+          )}
           {hardcoverStatus === "error" && onRetryHardcover ? <UiButton className="button-secondary" type="button" onClick={onRetryHardcover}>{tx("Atualizar")}</UiButton> : null}
         </div>
       ) : null}
       {status === "ready" && shelf === "calibre" && books.length === 0 ? (
         <div className="empty-library">
           <div className="empty-icon"><BookOpen size={25} aria-hidden="true" /></div>
-          <span className="eyebrow">{tx("CATÁLOGO VAZIO")}</span>
           <h2>{tx("Nenhum livro na biblioteca Calibre")}</h2>
-          <p>{tx("Quando você adicionar livros, eles aparecerão aqui.")}</p>
+          <p>{tx("Use Adicionar livro para revisar o arquivo antes de salvá-lo. Para enviar livros, conecte seu Kindle por USB.")}</p>
         </div>
       ) : null}
       {shelf !== "calibre" && hardcoverStatus === "ready" && sourceShelfCount === 0 ? (
@@ -1098,28 +1107,17 @@ export function LibraryPage({
   }
 }
 
-function CurrentReadingCard({
-  language,
-  book,
-  status,
-  onRetry,
-}: {
-  language: UiLanguage;
-  book: HardcoverBook | null;
-  status: HardcoverUiStatus;
-  onRetry?: () => void;
-}) {
+function CurrentReadingCard({ language, book }: { language: UiLanguage; book: HardcoverBook }) {
   const tx = (text: string) => localizeText(language, text);
-  const progress = book ? progressFor(book) : null;
-  const read = book ? getActiveRead(book) : null;
+  const progress = progressFor(book);
+  const read = getActiveRead(book);
   const startDate = formatReadingDate(read?.started_at, language);
   return (
     <section className="current-reading-card" aria-label={tx("Livro atualmente em leitura")}>
       <div className="current-reading-heading">
-        <div><span className="eyebrow">{tx("HARDCOVER · LEITURA ATUAL")}</span><h2>{tx("Lendo agora")}</h2></div>
-        {book ? <span className="current-reading-badge">{progress === null ? tx("Em andamento") : `${progress}%`}</span> : null}
+        <h2>{tx("Lendo agora")}</h2>
+        <span className="current-reading-badge">{progress === null ? tx("Em andamento") : `${progress}%`}</span>
       </div>
-      {book ? (
         <div className="current-reading-content">
           <BookCover title={book.title} coverUrl={book.cover_url} number={String(book.book_id).padStart(3, "0")} language={language} />
           <div className="current-reading-details">
@@ -1130,26 +1128,11 @@ function CurrentReadingCard({
             {book.edition_pages ? ` ${language === "en" ? "of" : "de"} ${book.edition_pages.toLocaleString(getUiLocale(language))}` : ""}
             {startDate ? ` · ${tx("Iniciado em")} ${startDate}` : ""}
             </p>
-            <div className="progress-track" aria-label={progress === null ? undefined : `${progress}% lido`}>
+            <div className="progress-track" aria-hidden="true">
             <span style={{ width: `${progress ?? 0}%` }} />
             </div>
           </div>
         </div>
-      ) : (
-        <div className="current-reading-empty">
-          <BookOpenCheck size={19} aria-hidden="true" />
-          <p>
-            {status === "unconfigured"
-              ? tx("Conecte o Hardcover em Configuração para mostrar sua leitura atual.")
-              : status === "checking" || status === "loading"
-                ? tx("Verificando sua leitura atual…")
-                : status === "error"
-                  ? tx("Não foi possível consultar o Hardcover agora.")
-                  : tx("Nenhum livro está marcado como Lendo no Hardcover.")}
-          </p>
-        {status === "error" && onRetry ? <UiButton className="icon-button" type="button" aria-label={tx("Atualizar leitura atual")} onClick={onRetry}><RefreshCw size={16} /></UiButton> : null}
-        </div>
-      )}
     </section>
   );
 }
@@ -1221,10 +1204,10 @@ function CatalogBookCard({
           ) : null}
           <div className="book-card-actions">
             <UiButton className="book-action-button" type="button" onClick={() => onEdit(book)} aria-label={language === "en" ? `Edit metadata: ${book.title}` : `Editar metadados de ${book.title}`} title={tx("Editar metadados")}>
-              <Pencil size={13} aria-hidden="true" />{viewMode === "cards" ? <span>{tx("Editar")}</span> : null}
+              <Pencil size={13} aria-hidden="true" /><span>{tx("Editar")}</span>
             </UiButton>
             <UiButton className="book-action-button book-action-primary" type="button" onClick={() => onSend(book)} aria-label={`${tx("Enviar ao Kindle")}: ${book.title}`} title={hasKindleFormat ? tx("Enviar ao Kindle") : tx("Adicione um formato compatível no Calibre")} disabled={!hasKindleFormat}>
-              <Send size={13} aria-hidden="true" />{viewMode === "cards" ? <span>{tx("Enviar")}</span> : null}
+              <Send size={13} aria-hidden="true" /><span>{tx("Enviar")}</span>
             </UiButton>
           </div>
         </div>

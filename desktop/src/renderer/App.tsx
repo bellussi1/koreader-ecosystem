@@ -416,6 +416,7 @@ export function App() {
             onSendBook={sendBook}
             platformCsv={window.reading.platformCsv}
             onChooseLibrary={window.reading.calibre.chooseCalibreLibrary}
+            onOpenSettings={() => setPage("settings")}
             onRetry={() => void refreshCalibre()}
             onRetryHardcover={() => void loadHardcover()}
           />

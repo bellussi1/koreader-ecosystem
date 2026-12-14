@@ -34,6 +34,19 @@ function book(bookId: number, title: string, authors: string[]): CalibreBook {
 }
 
 describe("LibraryPage", () => {
+  it("opens on covers and remembers the reader's choice of metadata view", () => {
+    const books = [{ ...book(2, "Atlas", ["Ana"]), identifiers: { isbn: "9780306406157" } }];
+    localStorage.removeItem("library.view");
+    const page = render(<LibraryPage books={books} status="ready" />);
+    expect(screen.queryByText(/9780306406157/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /visualiza.*cards/i }));
+    expect(screen.getByText(/9780306406157/)).toBeTruthy();
+    page.unmount();
+    render(<LibraryPage books={books} status="ready" />);
+    expect(screen.getByText(/9780306406157/)).toBeTruthy();
+    localStorage.removeItem("library.view");
+  });
+
   it("offers a local folder only after failure and keeps errors private", async () => {
     const choose = vi.fn().mockRejectedValueOnce(new Error("private/path")).mockResolvedValue(true);
     const { rerender } = render(<LibraryPage books={[]} status="error" onChooseLibrary={choose} />);
@@ -45,6 +58,17 @@ describe("LibraryPage", () => {
     expect(await screen.findByText(/Reiniciando/)).toBeTruthy();
     rerender(<LibraryPage books={[]} status="ready" onChooseLibrary={choose} />);
     expect(screen.queryByRole("button", { name: "Escolher biblioteca" })).toBeNull();
+  });
+
+  it("omits inactive reading placeholders and opens optional account settings from its shelf", () => {
+    const open = vi.fn();
+    render(<LibraryPage books={[]} status="ready" onOpenSettings={open} />);
+    expect(screen.queryByText("Lendo agora")).toBeNull();
+    const tab = screen.getByRole("tab", { name: /Calibre/ });
+    fireEvent.keyDown(tab, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: /Hardcover/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Conectar Hardcover" }));
+    expect(open).toHaveBeenCalledOnce();
   });
 
   it("keeps numeric order without sorting again for each search", () => {
