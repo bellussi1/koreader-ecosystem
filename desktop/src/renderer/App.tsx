@@ -564,17 +564,13 @@ function KindlePage({
     <section className="future-page" aria-labelledby="kindle-title">
       <div className="page-heading">
         <div className="page-heading-copy">
-          <span className="eyebrow">{tx("DISPOSITIVO E LEITURA")}</span>
           <h1 id="kindle-title">{language === "en" ? "KOReader & sync" : "Kindle e sincronização"}</h1>
-          <p>{tx("Uma visão clara do caminho entre a biblioteca, a leitura e o Hardcover.")}</p>
         </div>
-        <span className={`pending-pill${connected ? " device-connected" : ""}`}><span /> {tx(connected ? "Kindle conectado" : "Kindle desconectado")}</span>
       </div>
 
       <div className="device-overview">
         <div className="device-icon"><TabletSmartphone size={25} aria-hidden="true" /></div>
         <div className="device-overview-copy">
-          <span className="eyebrow">{tx("INTEGRAÇÃO KINDLE")}</span>
           <h2>{tx(connected ? "Kindle conectado por USB" : "Kindle não detectado")}</h2>
           <p>{connectionMessage}</p>
           <small className="device-last-checked" role="status" aria-live="polite">
@@ -590,6 +586,8 @@ function KindlePage({
           {checking ? tx("Verificando…") : tx("Verificar agora")}
         </UiButton>
       </div>
+
+      <ReadingHistoryPanel language={language} books={calibreBooks} deviceConnected={connected} />
 
       <div className="next-steps device-guidance">
         <article className="next-step">
@@ -608,8 +606,6 @@ function KindlePage({
           <span className="step-state">{tx(hardcoverStatus === "ready" ? "Consulta concluída" : hardcoverStatus === "error" ? "Consulta com falha" : hardcoverStatus === "unconfigured" ? "Sem conexão" : "Atualizando")}</span>
         </article>
       </div>
-
-      <ReadingHistoryPanel language={language} books={calibreBooks} deviceConnected={connected} />
 
       <BackupPanel language={language} deviceConnected={deviceConnected} />
     </section>
@@ -1285,7 +1281,7 @@ function SettingsPage({
         <article className="settings-status-card">
           <div className="settings-status-card-top"><span className="settings-card-icon"><Activity size={18} aria-hidden="true" /></span><span className={`setting-status${service ? " status-ready" : ""}`}>{tx(service ? "Ativo" : "Iniciando")}</span></div>
           <strong>{tx("Serviço local")}</strong>
-          <p>{tx(service ? "Interface e núcleo Python estão comunicando em segundo plano." : "O núcleo local está iniciando.")}</p>
+          <p>{tx(service ? "Serviço local conectado." : "O núcleo local está iniciando.")}</p>
         </article>
       </div>
 
