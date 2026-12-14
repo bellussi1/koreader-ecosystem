@@ -149,6 +149,12 @@ function setup() {
 describe("library startup", () => {
   it("leaves the USB adapter idle until the Kindle screen needs it", async () => {
     const api = setup();
+    vi.mocked(api.backup.automationStatus).mockResolvedValue({
+      daily_backup_enabled: false,
+      daily_backup_time: "20:00",
+      backup_on_kindle_connect: false,
+      last_backup: null,
+    });
     vi.mocked(api.hardcover.status).mockResolvedValue({ configured: false } as Awaited<ReturnType<typeof api.hardcover.status>>);
     vi.useFakeTimers();
     await act(async () => { render(<App />); });

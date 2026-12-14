@@ -611,6 +611,7 @@ const englishText: Record<string, string> = {
   "Backups disponíveis": "Available backups",
   "Consultando os backups…": "Checking backups…",
   "Ir para o backup": "Go to backup",
+  Backup: "Backup",
   "Backup e restauração": "Backup & restore",
   "Conteúdo do backup": "Backup contents",
   "Calibre + dados locais do app": "Calibre + local app data",
