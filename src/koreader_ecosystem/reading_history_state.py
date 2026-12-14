@@ -95,10 +95,6 @@ def _identity_id(external_type: str, external_id: str) -> str:
     return _sha256(f"{_SOURCE}\x00{external_type}\x00{external_id}".encode())
 
 
-def _datetime_from_epoch(value: datetime) -> str:
-    return _iso_utc(value)
-
-
 class KoreaderReadingHistoryStore:
     """Persist reviewed KOReader history in the private application database."""
 
@@ -116,59 +112,59 @@ class KoreaderReadingHistoryStore:
 
         now = _iso_utc(preview.observed_at)
         import_id = _import_id(preview.source_digest)
-        record_count = (
-            len(preview.books)
-            + len(preview.events)
-            + len(preview.sidecars)
-            + sum(len(sidecar.annotations) for sidecar in preview.sidecars)
-        )
         try:
             with self.state.connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
                 existing = connection.execute(
                     "SELECT * FROM import_batches WHERE source=? AND source_digest=?",
                     (_SOURCE, preview.source_digest),
                 ).fetchone()
-                if existing is not None:
-                    if existing["status"] == "failed":
-                        previous_import_id = existing["import_id"]
-                        connection.execute(
-                            "UPDATE import_batches SET status='preview', completed_at=NULL, "
-                            "reason_code=NULL WHERE import_id=?",
-                            (previous_import_id,),
-                        )
-                        refreshed = connection.execute(
-                            "SELECT * FROM import_batches WHERE import_id=?",
-                            (previous_import_id,),
-                        ).fetchone()
-                        if refreshed is None:
-                            raise ReadingHistoryStateError("persistence_failed")
-                        return self._batch(refreshed)
+                if existing is not None and existing["status"] != "failed":
                     return self._batch(cast(sqlite3.Row, existing))
 
-                connection.execute(
-                    """
-                    INSERT INTO import_batches(
-                        import_id, source, source_digest, status, created_at, record_count
-                    ) VALUES (?, ?, ?, 'preview', ?, ?)
-                    """,
-                    (import_id, _SOURCE, preview.source_digest, now, record_count),
+                record_count = (
+                    len(preview.books)
+                    + len(preview.events)
+                    + len(preview.sidecars)
+                    + sum(len(sidecar.annotations) for sidecar in preview.sidecars)
                 )
+                if existing is not None:
+                    # Another batch may have reclaimed events while this one was failed.
+                    if existing["record_count"] != record_count:
+                        raise ReadingHistoryStateError("invalid_preview")
+                    import_id = existing["import_id"]
+                    connection.execute(
+                        "UPDATE import_batches SET status='preview', completed_at=NULL, "
+                        "reason_code=NULL WHERE import_id=?",
+                        (import_id,),
+                    )
+                else:
+                    connection.execute(
+                        """
+                        INSERT INTO import_batches(
+                            import_id, source, source_digest, status, created_at, record_count
+                        ) VALUES (?, ?, ?, 'preview', ?, ?)
+                        """,
+                        (import_id, _SOURCE, preview.source_digest, now, record_count),
+                    )
 
                 books_by_id: dict[int, str] = {}
                 for book in preview.books:
+                    if book.koreader_book_id in books_by_id:
+                        raise ReadingHistoryStateError("invalid_preview")
                     identity_id = self._ensure_identity(
                         connection,
                         external_type="book_id",
                         external_id=str(book.koreader_book_id),
                         observed_at=now,
+                        checksum=book.partial_md5_checksum,
                     )
                     books_by_id[book.koreader_book_id] = identity_id
 
-                for book in preview.books:
                     self._store_book_snapshot(
                         connection,
                         book,
-                        identity_id=books_by_id[book.koreader_book_id],
+                        identity_id=identity_id,
                         import_id=import_id,
                         source_digest=preview.source_digest,
                         observed_at=now,
@@ -211,6 +207,9 @@ class KoreaderReadingHistoryStore:
                         import_id=import_id,
                         observed_at=now,
                     )
+                    # Annotation versions are immutable and never move between batches.
+                    if existing is not None:
+                        continue
                     for annotation in sidecar.annotations:
                         self._store_annotation(
                             connection,
@@ -374,11 +373,12 @@ class KoreaderReadingHistoryStore:
         external_type: str,
         external_id: str,
         observed_at: str,
+        checksum: str | None = None,
     ) -> str:
         if not external_id or len(external_id) > 512:
             raise ReadingHistoryStateError("invalid_preview")
         identity_id = _identity_id(external_type, external_id)
-        connection.execute(
+        inserted = connection.execute(
             """
             INSERT INTO book_identities(
                 identity_id, provider, external_type, external_id, created_at, updated_at
@@ -387,17 +387,36 @@ class KoreaderReadingHistoryStore:
             """,
             (identity_id, _SOURCE, external_type, external_id, observed_at, observed_at),
         )
+        if inserted.rowcount:
+            return identity_id
         row = connection.execute(
-            "SELECT identity_id FROM book_identities "
+            "SELECT identity_id, updated_at FROM book_identities "
             "WHERE provider=? AND external_type=? AND external_id=?",
             (_SOURCE, external_type, external_id),
         ).fetchone()
         if row is None or row[0] != identity_id:
             raise ReadingHistoryStateError("identity_conflict")
-        connection.execute(
-            "UPDATE book_identities SET updated_at=? WHERE identity_id=?",
-            (observed_at, identity_id),
-        )
+        # A rebuilt statistics database can reuse a numeric ID for a different file.
+        if checksum and checksum.strip():
+            conflict = connection.execute(
+                """
+                SELECT 1 FROM reading_events AS e
+                JOIN import_batches AS b ON b.import_id=e.import_id
+                WHERE e.identity_id=? AND e.event_type='book_snapshot'
+                  AND b.status IN ('preview', 'applied')
+                  AND trim(json_extract(e.payload_json, '$.partial_md5_checksum')) <> ''
+                  AND json_extract(e.payload_json, '$.partial_md5_checksum') <> ?
+                LIMIT 1
+                """,
+                (identity_id, checksum),
+            ).fetchone()
+            if conflict:
+                raise ReadingHistoryStateError("identity_conflict")
+        if row[1] < observed_at:
+            connection.execute(
+                "UPDATE book_identities SET updated_at=? WHERE identity_id=?",
+                (observed_at, identity_id),
+            )
         return identity_id
 
     @staticmethod
@@ -409,27 +428,24 @@ class KoreaderReadingHistoryStore:
         observed_at: str,
     ) -> None:
         existing_links = connection.execute(
-            "SELECT right_identity_id FROM identity_links WHERE left_identity_id=?",
+            "SELECT right_identity_id, relation, confidence FROM identity_links "
+            "WHERE left_identity_id=?",
             (sidecar_identity,),
         ).fetchall()
         if any(row[0] != book_identity for row in existing_links):
             raise ReadingHistoryStateError("sidecar_identity_conflict")
+        if existing_links:
+            if existing_links[0][1:] != ("same_document", "exact"):
+                raise ReadingHistoryStateError("identity_conflict")
+            return
         connection.execute(
             """
             INSERT INTO identity_links(
                 left_identity_id, right_identity_id, relation, confidence, created_at
             ) VALUES (?, ?, 'same_document', 'exact', ?)
-            ON CONFLICT(left_identity_id, right_identity_id) DO NOTHING
             """,
             (sidecar_identity, book_identity, observed_at),
         )
-        row = connection.execute(
-            "SELECT relation, confidence FROM identity_links "
-            "WHERE left_identity_id=? AND right_identity_id=?",
-            (sidecar_identity, book_identity),
-        ).fetchone()
-        if tuple(row) != ("same_document", "exact"):
-            raise ReadingHistoryStateError("identity_conflict")
 
     def _store_page_event(
         self,
@@ -453,7 +469,7 @@ class KoreaderReadingHistoryStore:
             or not _DIGEST.fullmatch(event.event_id)
         ):
             raise ReadingHistoryStateError("invalid_preview")
-        occurred_at = _datetime_from_epoch(event.start_time)
+        occurred_at = _iso_utc(event.start_time)
         try:
             timestamp = int(event.start_time.timestamp())
             source_identity = f"{event.koreader_book_id}\x00{event.page}\x00{timestamp}".encode(

@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -174,6 +175,67 @@ def test_failed_preview_is_inactive_and_keeps_a_safe_reason_code(tmp_path: Path)
     assert retried.status == "preview"
     assert store.confirm_import(retried.import_id, retried.source_digest).status == "applied"
     assert len(store.get_events()) == 1
+
+
+def test_retry_rechecks_events_claimed_by_another_preview(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    first = store.stage_preview(_preview())
+    store.fail_import(first.import_id, "disconnected")
+    second = store.stage_preview(_preview(source_digest="b" * 64))
+
+    with pytest.raises(ReadingHistoryStateError, match="pending_import_conflict"):
+        store.stage_preview(_preview())
+    assert store.get_import(first.import_id).status == "failed"
+
+    store.fail_import(second.import_id, "disconnected")
+    retry = store.stage_preview(_preview())
+    store.confirm_import(retry.import_id, retry.source_digest)
+    assert [event.source_digest for event in store.get_events()] == [first.source_digest]
+    with store.state.connect() as connection:
+        assert (
+            connection.execute(
+                "SELECT count(*) FROM annotation_versions WHERE import_id=?", (first.import_id,)
+            ).fetchone()[0]
+            == 1
+        )
+
+
+def test_duplicate_book_id_rejected_before_events_can_be_misattributed(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    preview = _preview()
+    with pytest.raises(ReadingHistoryStateError, match="invalid_preview"):
+        store.stage_preview(replace(preview, books=preview.books * 2))
+    with store.state.connect() as connection:
+        assert connection.execute("SELECT count(*) FROM book_identities").fetchone()[0] == 0
+
+
+def test_reused_numeric_id_with_conflicting_checksum_preserves_history(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    first = store.stage_preview(_preview())
+    store.confirm_import(first.import_id, first.source_digest)
+    second = _preview(source_digest="b" * 64)
+    other_book = replace(second.books[0], partial_md5_checksum="other-file")
+    with pytest.raises(ReadingHistoryStateError, match="identity_conflict"):
+        store.stage_preview(replace(second, books=(other_book,)))
+    assert [event.source_digest for event in store.get_events()] == [first.source_digest]
+    with store.state.connect() as connection:
+        assert connection.execute("SELECT count(*) FROM import_batches").fetchone()[0] == 1
+
+
+def test_older_observation_does_not_regress_identity_timestamp(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    first = store.stage_preview(_preview())
+    store.confirm_import(first.import_id, first.source_digest)
+    store.stage_preview(
+        replace(_preview(source_digest="b" * 64), observed_at=OBSERVED_AT - timedelta(days=1))
+    )
+    with store.state.connect() as connection:
+        assert (
+            connection.execute(
+                "SELECT count(*) FROM book_identities WHERE updated_at < created_at"
+            ).fetchone()[0]
+            == 0
+        )
 
 
 def test_identical_source_digest_and_duplicate_event_identity_do_not_duplicate_rows(
