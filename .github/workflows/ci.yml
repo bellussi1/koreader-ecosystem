@@ -35,7 +35,7 @@ jobs:
         run: uv sync --locked
 
       - name: Run tests
-        run: uv run pytest -q
+        run: uv run --locked python -m pytest -q
 
       - name: Check lint
         run: uv run ruff check .
@@ -44,4 +44,4 @@ jobs:
         run: uv run ruff format --check src tests
 
       - name: Check types
-        run: uv run mypy
+        run: uv run --locked python -m mypy

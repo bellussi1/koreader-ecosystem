@@ -51,7 +51,7 @@ jobs:
           }
 
       - name: Run Python tests
-        run: uv run pytest -q
+        run: uv run --locked python -m pytest -q
 
       - name: Check Python lint
         run: uv run ruff check .
@@ -60,7 +60,7 @@ jobs:
         run: uv run ruff format --check src tests
 
       - name: Check Python types
-        run: uv run mypy
+        run: uv run --locked python -m mypy
 
       - name: Run desktop tests
         run: npm --prefix desktop test -- --run

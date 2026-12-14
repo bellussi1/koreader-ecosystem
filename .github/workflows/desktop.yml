@@ -45,7 +45,7 @@ jobs:
         run: npm --prefix desktop ci
 
       - name: Check package manifest
-        run: uv run pytest tests/unit/test_electron_package_manifest.py -q
+        run: uv run --locked python -m pytest tests/unit/test_electron_package_manifest.py -q
 
       - name: Test desktop renderer and bridge
         run: npm --prefix desktop test -- --run
