@@ -292,3 +292,38 @@ def test_rejects_invalid_machine_json_without_exposing_output(
         load_calibre_catalog(library, runner=runner)
 
     assert "private malformed output" not in str(error.value)
+
+
+def test_decode_checks_each_cover_but_resolves_library_only_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from koreader_ecosystem.calibre_catalog import _decode_books
+
+    library = tmp_path / "library"
+    library.mkdir()
+    inside = library / "cover.jpg"
+    outside = tmp_path / "other.jpg"
+    inside.touch()
+    outside.touch()
+    records = [
+        {
+            "id": i,
+            "uuid": str(i),
+            "title": "A",
+            "authors": [],
+            "identifiers": {},
+            "cover": str(path),
+        }
+        for i, path in enumerate((inside, outside, library / "missing.jpg"), 1)
+    ]
+    calls = []
+    resolve = Path.resolve
+
+    def track(path: Path, strict: bool = False) -> Path:
+        calls.append(path)
+        return resolve(path, strict=strict)
+
+    monkeypatch.setattr(Path, "resolve", track)
+    books = _decode_books(json.dumps(records), (), library)
+    assert [book.cover_path for book in books] == [str(resolve(inside)), None, None]
+    assert calls.count(library) == 1

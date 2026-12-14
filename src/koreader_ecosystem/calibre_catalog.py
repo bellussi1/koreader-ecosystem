@@ -311,6 +311,7 @@ def _decode_books(
 
     books: list[CalibreBook] = []
     seen_ids: set[int] = set()
+    resolved_library: Path | None = None
     for record in decoded:
         if not isinstance(record, dict):
             raise CalibreCatalogError("Calibre catalog contains an invalid book record")
@@ -359,7 +360,8 @@ def _decode_books(
         cover_path: str | None = None
         if isinstance(raw_cover, str) and raw_cover.strip():
             try:
-                resolved_library = library.resolve(strict=True)
+                if resolved_library is None:
+                    resolved_library = library.resolve(strict=True)
                 resolved_cover = Path(raw_cover).expanduser().resolve(strict=True)
                 resolved_cover.relative_to(resolved_library)
                 if (
@@ -377,7 +379,7 @@ def _decode_books(
                 uuid=book_uuid.strip(),
                 title=title,
                 authors=_normalize_authors(record.get("authors")),
-                identifiers=dict(raw_identifiers),
+                identifiers=raw_identifiers,
                 custom_values=custom_values,
                 custom_column_definitions=tuple(custom_columns),
                 cover_path=cover_path,
