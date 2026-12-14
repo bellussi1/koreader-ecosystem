@@ -60,15 +60,9 @@ const excludedDirectoryNames = new Set([
 
 function isPackageUserData(candidate: string): boolean {
   const normalizedInput = candidate.replaceAll("\\", "/").replace(/^\/+/, "");
-  if (normalizedInput === "out" || normalizedInput.startsWith("out/")) {
-    return true;
-  }
-  const resolvedCandidate = path.resolve(candidate);
-  const relativeCandidate = path.relative(projectRoot, resolvedCandidate).replaceAll("\\", "/");
-  if (relativeCandidate === "out" || relativeCandidate.startsWith("out/")) {
-    return true;
-  }
-  const normalized = resolvedCandidate.replaceAll("\\", "/");
+  if (!normalizedInput) return false;
+  if (normalizedInput !== ".vite" && !normalizedInput.startsWith(".vite/")) return true;
+  const normalized = normalizedInput;
   const segments = normalized.split("/");
   const filename = segments.at(-1)?.toLocaleLowerCase("en-US") ?? "";
   if (segments.some((segment) => excludedDirectoryNames.has(segment.toLocaleLowerCase("en-US")))) {

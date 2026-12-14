@@ -10,3 +10,14 @@ describe("Squirrel Start Menu shortcut icon", () => {
     );
   });
 });
+
+it("keeps sources and dependencies outside the packaged renderer", async () => {
+  const { default: config } = await import("../../forge.config");
+  const ignore = config.packagerConfig?.ignore;
+  if (typeof ignore !== "function") throw Error("Missing package filter");
+  for (const path of ["/src", "/node_modules", "/.vite/credentials", "/.vite/metadata.db"]) {
+    expect(ignore(path)).toBe(true);
+  }
+  expect(ignore("/.vite/build/main.cjs")).toBe(false);
+  expect(ignore("/.vite/renderer/main_window/index.html")).toBe(false);
+});
