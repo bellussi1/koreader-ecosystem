@@ -159,3 +159,10 @@ describe("JSON Lines backend client", () => {
     });
   });
 });
+
+it("forwards bulk tag requests", async () => {
+  const { client, requests } = createClient();
+  const edit = client.request("calibre.bulk-tags", {});
+  if (requests.length) client.acceptStdout(response(requests[0], { books: [] }) + "\n");
+  await expect(edit).resolves.toEqual({ books: [] });
+});

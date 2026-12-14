@@ -1027,3 +1027,9 @@ def test_platform_csv_ipc_requires_explicit_confirmation_and_bounded_pages(tmp_p
         with pytest.raises(IpcOperationError) as error:
             dispatcher(operation, payload)
         assert error.value.code == "invalid_payload"
+
+
+def test_bulk_tags_reaches_confirmation_guard() -> None:
+    with pytest.raises(IpcOperationError) as error:
+        build_dispatcher()("calibre.bulk-tags", {})
+    assert error.value.code == "invalid_payload"

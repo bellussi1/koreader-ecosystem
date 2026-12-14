@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { ChildProcess, SpawnOptions } from "node:child_process";
-import type { AllowedOperation, BackendClient } from "../shared/contracts";
+import { allowedOperations, type AllowedOperation, type BackendClient } from "../shared/contracts";
 
 const PROTOCOL_VERSION = 1;
 const MAX_LINE_BYTES = 1024 * 1024;
@@ -10,44 +10,7 @@ const DEFAULT_TIMEOUT_MS = 180_000;
 const KINDLE_TRANSFER_TIMEOUT_MS = 8 * 60 * 60 * 1000;
 const BACKUP_OPERATION_TIMEOUT_MS = 8 * 60 * 60 * 1000;
 const PROFILE_RECOVERY_TIMEOUT_MS = 30 * 60 * 1000;
-const KNOWN_OPERATIONS = new Set<AllowedOperation>([
-  "system.status",
-  "calibre.list",
-  "calibre.preview-import",
-  "calibre.add-import",
-  "calibre.edit",
-  "calibre.remove",
-  "kindle.status",
-  "kindle.send",
-  "hardcover.status",
-  "hardcover.list",
-  "hardcover.current-reading",
-  "hardcover.configure",
-  "hardcover.reconcile",
-  "hardcover.outbox.list",
-  "hardcover.outbox.resolve",
-  "koreader.readings.preview",
-  "koreader.readings.events",
-  "koreader.readings.confirm",
-  "koreader.readings.map",
-  "calibre.readings.preview",
-  "calibre.readings.apply",
-  "backup.list",
-  "backup.create",
-  "backup.automation.status",
-  "backup.automation.configure",
-  "backup.restore",
-  "backup.credentials",
-  "backup.configure-password",
-  "profile-recovery.preview",
-  "profile-recovery.apply",
-  "platform-csv.inspect",
-  "platform-csv.preview-mapped",
-  "platform-csv.page",
-  "platform-csv.list",
-  "platform-csv.confirm",
-  "platform-csv.export",
-]);
+const KNOWN_OPERATIONS = new Set<AllowedOperation>(allowedOperations);
 
 const SAFE_SERVICE_ENVIRONMENT = [
   "PATH",

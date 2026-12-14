@@ -307,6 +307,7 @@ def build_dispatcher(
         allowed = {
             "system.status",
             "calibre.list",
+            "calibre.bulk-tags",
             "calibre.preview-import",
             "calibre.add-import",
             "calibre.edit",

@@ -1,41 +1,43 @@
-export type AllowedOperation =
-  | "system.status"
-  | "calibre.list"
-  | "calibre.preview-import"
-  | "calibre.add-import"
-  | "calibre.edit"
-  | "calibre.bulk-tags"
-  | "calibre.remove"
-  | "kindle.status"
-  | "kindle.send"
-  | "hardcover.status"
-  | "hardcover.list"
-  | "hardcover.current-reading"
-  | "hardcover.configure"
-  | "hardcover.reconcile"
-  | "hardcover.outbox.list"
-  | "hardcover.outbox.resolve"
-  | "koreader.readings.preview"
-  | "koreader.readings.events"
-  | "koreader.readings.confirm"
-  | "koreader.readings.map"
-  | "calibre.readings.preview"
-  | "calibre.readings.apply"
-  | "backup.list"
-  | "backup.create"
-  | "backup.automation.status"
-  | "backup.automation.configure"
-  | "backup.restore"
-  | "backup.credentials"
-  | "backup.configure-password"
-  | "profile-recovery.preview"
-  | "profile-recovery.apply"
-  | "platform-csv.inspect"
-  | "platform-csv.preview-mapped"
-  | "platform-csv.page"
-  | "platform-csv.list"
-  | "platform-csv.confirm"
-  | "platform-csv.export";
+export const allowedOperations = [
+  "system.status",
+  "calibre.list",
+  "calibre.preview-import",
+  "calibre.add-import",
+  "calibre.edit",
+  "calibre.bulk-tags",
+  "calibre.remove",
+  "kindle.status",
+  "kindle.send",
+  "hardcover.status",
+  "hardcover.list",
+  "hardcover.current-reading",
+  "hardcover.configure",
+  "hardcover.reconcile",
+  "hardcover.outbox.list",
+  "hardcover.outbox.resolve",
+  "koreader.readings.preview",
+  "koreader.readings.events",
+  "koreader.readings.confirm",
+  "koreader.readings.map",
+  "calibre.readings.preview",
+  "calibre.readings.apply",
+  "backup.list",
+  "backup.create",
+  "backup.automation.status",
+  "backup.automation.configure",
+  "backup.restore",
+  "backup.credentials",
+  "backup.configure-password",
+  "profile-recovery.preview",
+  "profile-recovery.apply",
+  "platform-csv.inspect",
+  "platform-csv.preview-mapped",
+  "platform-csv.page",
+  "platform-csv.list",
+  "platform-csv.confirm",
+  "platform-csv.export",
+] as const;
+export type AllowedOperation = (typeof allowedOperations)[number];
 export type IpcChannel =
   | "app:status"
   | "calibre:list"
