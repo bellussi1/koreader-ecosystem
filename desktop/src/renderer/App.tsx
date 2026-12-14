@@ -1337,46 +1337,90 @@ function SettingsPage({
             </div>
           <p className="credential-hint" id="restic-password-hint">{tx("Guarde a senha também fora deste computador. Sem ela, não será possível restaurar seus arquivos.")}</p>
           </form>
-        ) : (
-        <div className="credential-saved"><ShieldCheck size={17} aria-hidden="true" /><p>{tx("A senha permanece no Gerenciador de Credenciais do Windows e não é exportada.")}</p></div>
-        )}
+        ) : null}
         {resticMessageKind === "success" && (
           <UiButton type="button" className="button-primary" onClick={onOpenBackup}>{tx("Ir para o backup")}</UiButton>
         )}
         {resticMessage ? <p className={"credential-message credential-message-" + resticMessageKind} role={resticMessageKind === "error" ? "alert" : "status"}>{resticMessage}</p> : null}
       </section>
 
-      <div className="settings-status-grid" aria-label={tx("Estado das conexões")}>
-        <article className="settings-status-card">
-          <div className="settings-status-card-top"><span className="settings-card-icon"><HardDrive size={18} aria-hidden="true" /></span><span className={`setting-status${status === "ready" ? " status-ready" : ""}`}>{calibreLabel}</span></div>
-          <strong>{tx("Biblioteca Calibre")}</strong>
-          <p>{tx(status === "ready" ? "Disponível para buscar, editar e enviar livros." : status === "loading" ? "Verificando o acesso à biblioteca local…" : "Confira se a pasta configurada está disponível.")}</p>
-        </article>
-        <article className="settings-status-card">
-          <div className="settings-status-card-top"><span className="settings-card-icon"><BookOpenCheck size={18} aria-hidden="true" /></span><span className={`setting-status${hardcoverStatus === "ready" ? " status-ready" : ""}`}>{hardcoverLabel}</span></div>
-          <strong>Hardcover</strong>
-          <p>{tx(hardcoverStatus === "ready" ? "Estantes e leitura atual estão disponíveis." : hardcoverStatus === "checking" || hardcoverStatus === "loading" ? "Consultando a conta…" : hardcoverStatus === "unconfigured" ? "Conecte sua conta para carregar as estantes." : "Sem conexão; o catálogo Calibre continua disponível.")}</p>
-          {hardcoverSource === "cache" && hardcoverFetchedAt ? <small>{language === "en" ? `Showing local cache saved at ${formatKindleCheckTime(hardcoverFetchedAt)}; it may be out of date.` : `Exibindo cache local salvo em ${formatKindleCheckTime(hardcoverFetchedAt)}; pode estar desatualizado.`}</small> : null}
-          {hardcoverUsage && hardcoverUsage.pending_mutations > 0 ? (
-            <small role="status">
-              {language === "en"
-                ? `${hardcoverUsage.safe_to_retry} safe action(s) can be processed after confirmation; ${hardcoverUsage.manual_review_required} require manual review.`
-                : `${hardcoverUsage.safe_to_retry} ação(ões) segura(s) podem ser processadas após confirmação; ${hardcoverUsage.manual_review_required} exigem revisão manual.`}
-            </small>
-          ) : null}
-        </article>
-        <article className="settings-status-card">
-          <div className="settings-status-card-top"><span className="settings-card-icon"><Activity size={18} aria-hidden="true" /></span><span className={`setting-status${service ? " status-ready" : ""}`}>{tx(service ? "Ativo" : "Iniciando")}</span></div>
-          <strong>{tx("Serviço local")}</strong>
-          <p>{tx(service ? "Serviço local conectado." : "O núcleo local está iniciando.")}</p>
-        </article>
-      </div>
+      <section className="settings-panel settings-automation-panel" aria-labelledby="backup-automation-title">
+        <div className="settings-panel-heading">
+          <div className="settings-icon"><Activity size={19} aria-hidden="true" /></div>
+          <div className="settings-heading-copy">
+            <h2 id="backup-automation-title">{tx("Automação local")}</h2>
+            <p>{tx("Escolha quando fazer backup. As duas opções são independentes.")}</p>
+          </div>
+        </div>
+        <div className="settings-automation-controls">
+          <label className="settings-toggle">
+            <span>
+              <strong>{tx("Backup diário")}</strong>
+              <small>{tx("Inclui o Calibre e os dados do app.")}</small>
+            </span>
+            <input
+              aria-label={tx("Backup diário")}
+              type="checkbox"
+              checked={backupAutomation?.daily_backup_enabled ?? false}
+              disabled={!backupAutomation || automationSaving}
+              onChange={(event) => void saveAutomation({ daily_backup_enabled: event.currentTarget.checked })}
+            />
+          </label>
+          <label className="settings-automation-time">
+            <span>{tx("Executar às")}</span>
+            <UiInput
+              aria-label={tx("Horário do backup diário")}
+              type="time"
+              value={backupAutomation?.daily_backup_time ?? "20:00"}
+              disabled={!backupAutomation || !backupAutomation.daily_backup_enabled || automationSaving}
+              onChange={(event) => void saveAutomation({ daily_backup_time: event.currentTarget.value })}
+            />
+          </label>
+          <label className="settings-toggle">
+            <span>
+              <strong>{tx("Ao conectar por USB")}</strong>
+              <small>{tx("Inclui também o Kindle depois de confirmar a conexão.")}</small>
+            </span>
+            <input
+              aria-label={tx("Ao conectar por USB")}
+              type="checkbox"
+              checked={backupAutomation?.backup_on_kindle_connect ?? false}
+              disabled={!backupAutomation || automationSaving}
+              onChange={(event) => void saveAutomation({ backup_on_kindle_connect: event.currentTarget.checked })}
+            />
+          </label>
+        </div>
+        {backupAutomation?.daily_backup_needs_reactivation ? (
+          <div role="alert">
+            <p>{tx("Não foi possível ativar o backup diário. Confira a senha do Restic e o Windows Task Scheduler e tente reativar a tarefa.")}</p>
+            <button type="button" disabled={automationSaving} onClick={() => void saveAutomation({ daily_backup_enabled: true })}>
+              {tx("Reativar backup diário")}
+            </button>
+          </div>
+        ) : null}
+        <div className="settings-automation-notes">
+          <p>{tx("A tarefa diária roda somente com sua sessão do Windows iniciada e o computador acordado. Ela não acessa o dispositivo.")}</p>
+          <p>{tx("O backup ao conectar exige a aplicação aberta e a tela USB ativa. Ao desligar uma opção, execuções futuras são removidas; um backup que já começou termina com segurança.")}</p>
+        </div>
+        {backupAutomation?.last_backup ? (
+          <p className="settings-automation-last" role="status">
+            <strong>{tx("Último backup")}</strong>
+            <span>{tx(backupAutomation.last_backup.status)} · {formatKindleCheckTime(backupAutomation.last_backup.updated_at, language)}</span>
+            {backupAutomation.last_backup.reason_code ? <small>{formatBackupError(new Error(backupAutomation.last_backup.reason_code), language)}</small> : null}
+          </p>
+        ) : null}
+        {autoBackupNotice ? (
+          <p className={"settings-automation-feedback" + (autoBackupNotice === "failed" ? " feedback-error" : "")} role={autoBackupNotice === "failed" ? "alert" : "status"}>
+            {tx(autoBackupNotice === "running" ? "Backup automático em andamento…" : autoBackupNotice === "success" ? "Backup automático concluído. A restauração completa não foi testada nesta execução." : "O backup automático falhou. Confira o último resultado e reconecte o dispositivo para tentar novamente.")}
+          </p>
+        ) : null}
+        {automationMessage ? <p className={"credential-message credential-message-" + automationMessageKind} role={automationMessageKind === "error" ? "alert" : "status"}>{automationMessage}</p> : null}
+      </section>
 
       <section className="settings-panel settings-hardcover-panel" aria-labelledby="hardcover-settings-title">
         <div className="settings-panel-heading">
           <div className="settings-icon"><KeyRound size={19} aria-hidden="true" /></div>
           <div className="settings-heading-copy">
-          <span className="eyebrow">{tx("CONTA E CREDENCIAL")}</span>
           <h2 id="hardcover-settings-title">{tx("Conexão Hardcover")}</h2>
           <p>{tx("A chave é validada antes de ser salva no Windows.")}</p>
           </div>
@@ -1594,79 +1638,34 @@ function SettingsPage({
         </div>
       </section>
 
-      <section className="settings-panel settings-automation-panel" aria-labelledby="backup-automation-title">
-        <div className="settings-panel-heading">
-          <div className="settings-icon"><Activity size={19} aria-hidden="true" /></div>
-          <div className="settings-heading-copy">
-            <span className="eyebrow">{tx("OPCIONAL · DESLIGADO POR PADRÃO")}</span>
-            <h2 id="backup-automation-title">{tx("Automação local")}</h2>
-            <p>{tx("Configure quando a aplicação cria snapshots locais criptografados.")}</p>
-          </div>
+      <details className="settings-diagnostics">
+        <summary>{tx("Estado das conexões")}</summary>
+        <div className="settings-status-grid">
+          <article className="settings-status-card">
+            <div className="settings-status-card-top"><span className="settings-card-icon"><HardDrive size={18} aria-hidden="true" /></span><span className={`setting-status${status === "ready" ? " status-ready" : ""}`}>{calibreLabel}</span></div>
+            <strong>{tx("Biblioteca Calibre")}</strong>
+            <p>{tx(status === "ready" ? "Disponível para buscar, editar e enviar livros." : status === "loading" ? "Verificando o acesso à biblioteca local…" : "Confira se a pasta configurada está disponível.")}</p>
+          </article>
+          <article className="settings-status-card">
+            <div className="settings-status-card-top"><span className="settings-card-icon"><BookOpenCheck size={18} aria-hidden="true" /></span><span className={`setting-status${hardcoverStatus === "ready" ? " status-ready" : ""}`}>{hardcoverLabel}</span></div>
+            <strong>Hardcover</strong>
+            <p>{tx(hardcoverStatus === "ready" ? "Estantes e leitura atual estão disponíveis." : hardcoverStatus === "checking" || hardcoverStatus === "loading" ? "Consultando a conta…" : hardcoverStatus === "unconfigured" ? "Conecte sua conta para carregar as estantes." : "Sem conexão; o catálogo Calibre continua disponível.")}</p>
+            {hardcoverSource === "cache" && hardcoverFetchedAt ? <small>{language === "en" ? `Showing local cache saved at ${formatKindleCheckTime(hardcoverFetchedAt)}; it may be out of date.` : `Exibindo cache local salvo em ${formatKindleCheckTime(hardcoverFetchedAt)}; pode estar desatualizado.`}</small> : null}
+            {hardcoverUsage && hardcoverUsage.pending_mutations > 0 ? (
+              <small role="status">
+                {language === "en"
+                  ? `${hardcoverUsage.safe_to_retry} safe action(s) can be processed after confirmation; ${hardcoverUsage.manual_review_required} require manual review.`
+                  : `${hardcoverUsage.safe_to_retry} ação(ões) segura(s) podem ser processadas após confirmação; ${hardcoverUsage.manual_review_required} exigem revisão manual.`}
+              </small>
+            ) : null}
+          </article>
+          <article className="settings-status-card">
+            <div className="settings-status-card-top"><span className="settings-card-icon"><Activity size={18} aria-hidden="true" /></span><span className={`setting-status${service ? " status-ready" : ""}`}>{tx(service ? "Ativo" : "Iniciando")}</span></div>
+            <strong>{tx("Serviço local")}</strong>
+            <p>{tx(service ? "Serviço local conectado." : "O núcleo local está iniciando.")}</p>
+          </article>
         </div>
-        <div className="settings-automation-controls">
-          <label className="settings-toggle">
-            <span>
-              <strong>{tx("Backup diário")}</strong>
-              <small>{tx("Agenda Calibre e dados do app no Windows Task Scheduler.")}</small>
-            </span>
-            <input
-              aria-label={tx("Backup diário")}
-              type="checkbox"
-              checked={backupAutomation?.daily_backup_enabled ?? false}
-              disabled={!backupAutomation || automationSaving}
-              onChange={(event) => void saveAutomation({ daily_backup_enabled: event.currentTarget.checked })}
-            />
-          </label>
-          <label className="settings-automation-time">
-            <span>{tx("Executar às")}</span>
-            <UiInput
-              aria-label={tx("Horário do backup diário")}
-              type="time"
-              value={backupAutomation?.daily_backup_time ?? "20:00"}
-              disabled={!backupAutomation || !backupAutomation.daily_backup_enabled || automationSaving}
-              onChange={(event) => void saveAutomation({ daily_backup_time: event.currentTarget.value })}
-            />
-          </label>
-          <label className="settings-toggle">
-            <span>
-              <strong>{tx("Ao conectar por USB")}</strong>
-              <small>{tx("Enquanto a aplicação estiver aberta, aguarda duas verificações estáveis antes de incluir o dispositivo no backup.")}</small>
-            </span>
-            <input
-              aria-label={tx("Ao conectar por USB")}
-              type="checkbox"
-              checked={backupAutomation?.backup_on_kindle_connect ?? false}
-              disabled={!backupAutomation || automationSaving}
-              onChange={(event) => void saveAutomation({ backup_on_kindle_connect: event.currentTarget.checked })}
-            />
-          </label>
-        </div>
-        {backupAutomation?.daily_backup_needs_reactivation ? (
-          <div role="alert">
-            <p>{tx("Não foi possível ativar o backup diário. Confira a senha do Restic e o Windows Task Scheduler e tente reativar a tarefa.")}</p>
-            <button type="button" disabled={automationSaving} onClick={() => void saveAutomation({ daily_backup_enabled: true })}>
-              {tx("Reativar backup diário")}
-            </button>
-          </div>
-        ) : null}
-        <div className="settings-automation-notes">
-          <p>{tx("A tarefa diária roda somente com sua sessão do Windows iniciada e o computador acordado. Ela não acessa o dispositivo.")}</p>
-          <p>{tx("O backup ao conectar exige a aplicação aberta e a tela USB ativa. Ao desligar uma opção, execuções futuras são removidas; um backup que já começou termina com segurança.")}</p>
-        </div>
-        {backupAutomation?.last_backup ? (
-          <p className="settings-automation-last" role="status">
-            <strong>{tx("Último backup")}</strong>
-            <span>{tx(backupAutomation.last_backup.status)} · {formatKindleCheckTime(backupAutomation.last_backup.updated_at, language)}</span>
-            {backupAutomation.last_backup.reason_code ? <small>{formatBackupError(new Error(backupAutomation.last_backup.reason_code), language)}</small> : null}
-          </p>
-        ) : null}
-        {autoBackupNotice ? (
-          <p className={"settings-automation-feedback" + (autoBackupNotice === "failed" ? " feedback-error" : "")} role={autoBackupNotice === "failed" ? "alert" : "status"}>
-            {tx(autoBackupNotice === "running" ? "Backup automático em andamento…" : autoBackupNotice === "success" ? "Backup automático concluído. A restauração completa não foi testada nesta execução." : "O backup automático falhou. Confira o último resultado e reconecte o dispositivo para tentar novamente.")}
-          </p>
-        ) : null}
-        {automationMessage ? <p className={"credential-message credential-message-" + automationMessageKind} role={automationMessageKind === "error" ? "alert" : "status"}>{automationMessage}</p> : null}
-      </section>
+      </details>
 
       <div className="settings-note">
         <CircleHelp size={17} aria-hidden="true" />

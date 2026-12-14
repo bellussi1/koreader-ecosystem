@@ -231,6 +231,9 @@ describe("guided profile recovery", () => {
     expect(screen.getByRole("button", { name: "Library" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
     expect((screen.getByLabelText("Interface language") as HTMLSelectElement).value).toBe("en");
+    const diagnostics = screen.getByText("Connection status");
+    expect(diagnostics.closest("details")?.open).toBe(false);
+    fireEvent.click(diagnostics);
     expect(screen.getByText("Ready", { selector: ".setting-status" })).toBeTruthy();
     expect(await screen.findByText("Fixture Novel")).toBeTruthy();
     expect(screen.getByText("Journal entry")).toBeTruthy();
