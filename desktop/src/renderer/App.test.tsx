@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReadingApi } from "../shared/contracts";
 import { App } from "./App";
@@ -9,10 +9,10 @@ afterEach(() => {
   cleanup();
   window.localStorage.clear();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
-describe("guided profile recovery", () => {
-  it("previews, asks for confirmation, applies, and offers restart", async () => {
+function setup() {
     let reviewItems = [{
       operation_id: "12345678-1234-1234-1234-123456789abc",
       operation: "add_journal_entry" as const,
@@ -142,6 +142,30 @@ describe("guided profile recovery", () => {
     vi.stubGlobal("__APP_VERSION__", "test");
     window.localStorage.setItem("kre.ui-language", "pt-BR");
 
+    return reading;
+}
+
+describe("library startup", () => {
+  it("leaves the USB adapter idle until the Kindle screen needs it", async () => {
+    const api = setup();
+    vi.mocked(api.hardcover.status).mockResolvedValue({ configured: false } as Awaited<ReturnType<typeof api.hardcover.status>>);
+    vi.useFakeTimers();
+    await act(async () => { render(<App />); });
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(api.kindle.status).not.toHaveBeenCalled();
+    expect(api.hardcover.status).toHaveBeenCalledOnce();
+    expect(api.backup.automationStatus).toHaveBeenCalledOnce();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Kindle e sincronização" })); });
+    expect(api.kindle.status).toHaveBeenCalledOnce();
+    await act(async () => vi.advanceTimersByTimeAsync(15_000));
+    expect(api.kindle.status).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("guided profile recovery", () => {
+  it("previews, asks for confirmation, applies, and offers restart", async () => {
+    const reading = setup();
+    const { profileRecovery } = reading;
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Kindle e sincronização" }));
     fireEvent.click(await screen.findByRole("button", { name: "Escolher pasta restaurada" }));

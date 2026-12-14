@@ -27,7 +27,6 @@ import type {
   BackupRestoreTarget,
   BackupSnapshot,
   HardcoverBook,
-  HardcoverBookPage,
   HardcoverDataSource,
   HardcoverManualReviewItem,
   HardcoverReconciliationResult,
@@ -140,6 +139,7 @@ export function App() {
   const loadHardcover = useCallback(async () => {
     setHardcoverStatus("checking");
     setHardcoverErrorCode(null);
+    let fetched = false;
     try {
       const status = await window.reading.hardcover.status();
       setHardcoverUsage(status);
@@ -153,6 +153,7 @@ export function App() {
       }
 
       setHardcoverStatus("loading");
+      fetched = true;
       const result = await loadAllHardcoverBooks();
       setCurrentReading(result.books.find((book) => book.status_id === 2) ?? null);
       setHardcoverBooks(result.books);
@@ -163,30 +164,15 @@ export function App() {
       setHardcoverErrorCode(error instanceof Error ? error.message : "hardcover_unavailable");
       setHardcoverStatus("error");
     } finally {
-      try {
-        setHardcoverUsage(await window.reading.hardcover.status());
-      } catch {
-        // Keep the most recent local usage snapshot if the backend status read fails.
+      if (fetched) {
+        try {
+          setHardcoverUsage(await window.reading.hardcover.status());
+        } catch {
+          // Keep the local usage snapshot if refreshing it fails.
+        }
       }
     }
   }, []);
-
-  const loadLibrary = useCallback(async () => {
-    setLibraryStatus("loading");
-    void loadHardcover();
-    const [serviceResult, catalogResult] = await Promise.allSettled([
-      window.reading.app.status(),
-      window.reading.calibre.list(),
-    ]);
-    setServiceStatus(serviceResult.status === "fulfilled" ? serviceResult.value : null);
-    if (catalogResult.status === "rejected") {
-      setBooks([]);
-      setLibraryStatus("error");
-      return;
-    }
-    setBooks(catalogResult.value.books);
-    setLibraryStatus("ready");
-  }, [loadHardcover]);
 
   const configureHardcover = useCallback(async (token: string) => {
     try {
@@ -342,18 +328,28 @@ export function App() {
   useEffect(() => {
     if (initialLoadStarted.current) return;
     initialLoadStarted.current = true;
-    void loadLibrary();
-    void refreshKindle();
+    void refreshCalibre();
+    void window.reading.app.status().then(setServiceStatus, () => setServiceStatus(null));
     void refreshBackupAutomation();
-  }, [loadLibrary, refreshBackupAutomation, refreshKindle]);
+    void loadHardcover();
+  }, [refreshCalibre, loadHardcover, refreshBackupAutomation]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      void refreshKindle();
-      void refreshBackupAutomation();
-    }, 15_000);
+    document.documentElement.lang = language;
+  }, [language]);
+
+  useEffect(() => {
+    if (page !== "kindle" && !backupAutomation?.backup_on_kindle_connect) return;
+    void refreshKindle();
+    const timer = window.setInterval(refreshKindle, 15_000);
     return () => window.clearInterval(timer);
-  }, [refreshBackupAutomation, refreshKindle]);
+  }, [page, backupAutomation?.backup_on_kindle_connect, refreshKindle]);
+
+  useEffect(() => {
+    if (backupAutomation && page !== "settings") return;
+    const timer = window.setInterval(refreshBackupAutomation, 15_000);
+    return () => window.clearInterval(timer);
+  }, [backupAutomation, page, refreshBackupAutomation]);
 
   return (
     <main className="app-shell">
@@ -419,7 +415,7 @@ export function App() {
             onRemoveBook={removeBook}
             onSendBook={sendBook}
             platformCsv={window.reading.platformCsv}
-            onRetry={() => void loadLibrary()}
+            onRetry={() => void refreshCalibre()}
             onRetryHardcover={() => void loadHardcover()}
           />
         ) : null}
@@ -474,21 +470,16 @@ async function loadAllHardcoverBooks(): Promise<{
   fetched_at: string;
 }> {
   const books: HardcoverBook[] = [];
-  const pages: HardcoverBookPage[] = [];
+  let source: HardcoverDataSource = "live";
+  let fetchedAt: string | undefined;
   let offset = 0;
   for (let page = 0; page < 1000; page += 1) {
     const result = await retryTransientHardcoverRequest(() => window.reading.hardcover.list(100, offset));
-    pages.push(result);
+    if (result.source === "cache") source = "cache";
+    if (!fetchedAt || Date.parse(result.fetched_at) < Date.parse(fetchedAt)) fetchedAt = result.fetched_at;
     books.push(...result.books);
     if (!result.has_more || result.books.length === 0) {
-      const fetchedAt = pages
-        .map((entry) => entry.fetched_at)
-        .sort((left, right) => Date.parse(left) - Date.parse(right))[0];
-      return {
-        books,
-        source: pages.some((entry) => entry.source === "cache") ? "cache" : "live",
-        fetched_at: fetchedAt,
-      };
+      return { books, source, fetched_at: fetchedAt };
     }
     offset += result.books.length;
   }

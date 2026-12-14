@@ -42,7 +42,7 @@ Os cards do Calibre e do Hardcover ficam em estantes separadas; ainda não há v
 
 ## Enviar ao Kindle
 
-1. Conecte o Kindle por USB e espere o Windows mostrar a tela **USB conectado**. A aplicação verifica a presença do aparelho automaticamente a cada 15 segundos; você também pode usar **Verificar agora**. Feche ou saia do KOReader durante a transferência e não desconecte o cabo.
+1. Conecte o Kindle por USB e espere a tela **USB conectado**. Abra **Kindle e sincronização** para iniciar a detecção a cada 15 segundos ou use **Verificar agora**. Com o backup ao conectar ativado, a detecção continua nas demais telas. Feche o KOReader durante a transferência e não desconecte o cabo.
 2. Na estante **Calibre**, escolha **Enviar** no livro desejado.
 3. Escolha um formato já presente no Calibre e revise o nome que ficará no Kindle.
 4. Confirme **Fazer backup verificado e enviar**. O aplicativo cria e verifica um snapshot Restic da biblioteca e do Kindle, copia apenas o arquivo escolhido para `documents/Books` e tenta reler a cópia para comparar SHA-256.

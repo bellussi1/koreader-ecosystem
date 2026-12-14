@@ -48,7 +48,7 @@ The official API documentation reviewed lists a limit of 60 requests per minute 
 
 ## Send a book to Kindle
 
-1. Connect the Kindle over USB and leave it on the **USB connected** screen. The app checks for the device automatically; **Check now** starts a manual check.
+1. Connect the Kindle over USB and leave it on the **USB connected** screen. Open the Kindle page to check every 15 seconds or select **Check now**. With backup on connection enabled, detection continues on other pages.
 2. Close or exit KOReader while transferring. Keep the cable connected.
 3. In **Library**, choose **Send**, select a format already in Calibre, and review the destination filename.
 4. Confirm **Create and verify backup, then send**. The app creates and checks a Restic snapshot, copies the selected file to documents/Books, and attempts to reread it for SHA-256 comparison.
