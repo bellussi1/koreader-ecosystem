@@ -103,6 +103,37 @@ def test_preview_reads_the_recognized_fixture_and_links_sidecar_by_exact_identit
     assert all("doc_path" not in item for item in preview.sidecars[0].annotations)
 
 
+def test_manifest_is_the_only_recursive_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stage = _stage_fixture(tmp_path)
+    original = Path.rglob
+    scans = 0
+
+    def scan(path: Path, pattern: str):
+        nonlocal scans
+        scans += 1
+        return original(path, pattern)
+
+    monkeypatch.setattr(Path, "rglob", scan)
+    assert preview_reading_history(stage, observed_at=OBSERVED_AT).books
+    assert scans == 1
+
+
+def test_duplicate_book_ids_in_untrusted_database_are_rejected(tmp_path: Path) -> None:
+    stage = _stage_fixture(tmp_path)
+    with sqlite3.connect(_database(stage)) as connection:
+        connection.executescript(
+            """
+            ALTER TABLE book RENAME TO original_book;
+            CREATE TABLE book AS SELECT * FROM original_book;
+            INSERT INTO book SELECT * FROM original_book;
+            """
+        )
+    with pytest.raises(ReadingHistoryError, match="invalid_data"):
+        preview_reading_history(stage, observed_at=OBSERVED_AT)
+
+
 def test_database_is_opened_through_a_read_only_sqlite_uri(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -294,11 +325,17 @@ def test_event_ids_and_source_digest_are_stable_across_staging_locations(tmp_pat
     )
 
 
-def test_sidecars_without_an_exact_book_identity_remain_unlinked(tmp_path: Path) -> None:
+@pytest.mark.parametrize("checksum", ["other-key", "", "   "])
+def test_sidecars_without_an_exact_book_identity_remain_unlinked(
+    tmp_path: Path, checksum: str
+) -> None:
     stage = _stage_fixture(tmp_path)
+    if not checksum.strip():
+        with sqlite3.connect(_database(stage)) as connection:
+            connection.execute("UPDATE book SET md5=?", (checksum,))
     sidecar = next(stage.rglob("metadata.*.lua"))
     sidecar.write_text(
-        SIDECAR_FIXTURE.read_text(encoding="utf-8").replace("fixture-partial-md5", "other-key"),
+        SIDECAR_FIXTURE.read_text(encoding="utf-8").replace("fixture-partial-md5", checksum),
         encoding="utf-8",
     )
 

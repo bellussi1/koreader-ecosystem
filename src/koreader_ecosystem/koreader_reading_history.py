@@ -6,7 +6,7 @@ import re
 import sqlite3
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Literal
@@ -172,12 +172,7 @@ def _scan_stage(stage_root: Path) -> tuple[Path, tuple[ManifestEntry, ...], _Sta
     root = root.resolve(strict=True)
 
     try:
-        paths = tuple(root.rglob("*"))
-        if any(path.is_symlink() or path.is_junction() for path in paths):
-            raise ReadingHistoryError("invalid_path")
         manifest = build_manifest(root)
-    except ReadingHistoryError:
-        raise
     except ManifestError, OSError, RuntimeError:
         raise ReadingHistoryError("invalid_path") from None
 
@@ -310,11 +305,13 @@ def _read_database(
                    language, md5, total_read_time, total_read_pages
             FROM book ORDER BY id
             """
-        ).fetchall()
+        )
         books: list[ReadingBook] = []
         for row in book_rows:
             book_id = _as_int(row[0], minimum=1)
             assert isinstance(book_id, int)
+            if books and book_id == books[-1].koreader_book_id:
+                raise ReadingHistoryError("invalid_data")
             books.append(
                 ReadingBook(
                     koreader_book_id=book_id,
@@ -338,7 +335,7 @@ def _read_database(
             SELECT id_book, page, start_time, duration, total_pages
             FROM page_stat_data ORDER BY start_time, id_book, page
             """
-        ).fetchall()
+        )
         events: list[PageEvent] = []
         for row in event_rows:
             book_id = _as_int(row[0], minimum=1)
@@ -395,7 +392,14 @@ def _sidecar_identity(data: dict[str, object]) -> tuple[str, str, str] | None:
         return None
     title = properties.get("title")
     authors = properties.get("authors")
-    if isinstance(title, str) and isinstance(authors, str) and isinstance(md5, str):
+    if (
+        isinstance(title, str)
+        and title.strip()
+        and isinstance(authors, str)
+        and authors.strip()
+        and isinstance(md5, str)
+        and md5.strip()
+    ):
         return title, authors, md5
     return None
 
@@ -637,15 +641,12 @@ def preview_reading_history(
         for path in sources.sidecars
     )
     linked_ids: defaultdict[int, list[str]] = defaultdict(list)
-    sidecars_per_book: defaultdict[int, int] = defaultdict(int)
+    books_by_id = {book.koreader_book_id: book for book in books} if sidecars else {}
     for sidecar in sidecars:
         warnings.extend(sidecar.warnings)
         if sidecar.koreader_book_id is not None:
             linked_ids[sidecar.koreader_book_id].append(sidecar.sidecar_id)
-            sidecars_per_book[sidecar.koreader_book_id] += 1
-            linked_book = next(
-                book for book in books if book.koreader_book_id == sidecar.koreader_book_id
-            )
+            linked_book = books_by_id[sidecar.koreader_book_id]
             if (
                 sidecar.progress is not None
                 and linked_book.pages is not None
@@ -654,27 +655,16 @@ def preview_reading_history(
                 and abs(sidecar.progress - linked_book.total_read_pages / linked_book.pages) > 0.01
             ):
                 warnings.append("progress_conflict")
-    if any(count > 1 for count in sidecars_per_book.values()):
+    if any(len(ids) > 1 for ids in linked_ids.values()):
         warnings.append("multiple_sidecars_for_book")
 
-    books = tuple(
-        ReadingBook(
-            koreader_book_id=book.koreader_book_id,
-            title=book.title,
-            authors=book.authors,
-            notes=book.notes,
-            last_opened_at=book.last_opened_at,
-            highlights=book.highlights,
-            pages=book.pages,
-            series=book.series,
-            language=book.language,
-            partial_md5_checksum=book.partial_md5_checksum,
-            total_read_time_seconds=book.total_read_time_seconds,
-            total_read_pages=book.total_read_pages,
-            sidecar_ids=tuple(sorted(linked_ids[book.koreader_book_id])),
+    if linked_ids:
+        books = tuple(
+            replace(book, sidecar_ids=tuple(sorted(linked_ids[book.koreader_book_id])))
+            if book.koreader_book_id in linked_ids
+            else book
+            for book in books
         )
-        for book in books
-    )
     sessions = estimate_reading_sessions(events)
     return ReadingHistoryPreview(
         source_digest=source_digest,
