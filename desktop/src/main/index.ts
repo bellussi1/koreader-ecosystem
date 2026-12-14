@@ -218,7 +218,7 @@ function startDesktopBackend(): BackendProcessHost | undefined {
   if (!uvExecutable) return undefined;
   return startBackendProcess({
     command: uvExecutable,
-    args: ["run", "--project", repositoryRoot, "koreader-ecosystem-service"],
+    args: ["run", "--locked", "--no-dev", "--project", repositoryRoot, "python", "-m", "koreader_ecosystem.ipc_service"],
     cwd: repositoryRoot,
     env: environment,
   });

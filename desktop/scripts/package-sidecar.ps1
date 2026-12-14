@@ -25,6 +25,7 @@ New-Item -ItemType Directory -Path $buildDirectory -Force | Out-Null
 $nuitkaArguments = @(
     "run",
     "--locked",
+    "--no-dev",
     "--project",
     $repositoryRoot,
     "--group",

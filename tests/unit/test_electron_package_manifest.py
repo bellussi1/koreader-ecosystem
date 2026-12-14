@@ -69,3 +69,12 @@ def test_sidecar_package_uses_nuitka_pefile_dependency_scanner() -> None:
     )
 
     assert '"--experimental=force-dependencies-pefile"' in package_script
+
+
+def test_service_runtime_is_independent_of_qt() -> None:
+    import tomllib
+
+    root = Path(__file__).resolve().parents[2]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf8"))
+    assert not any("pyside" in dep.lower() for dep in project["project"]["dependencies"])
+    assert "--no-dev" in (root / "desktop/scripts/package-sidecar.ps1").read_text(encoding="utf8")
