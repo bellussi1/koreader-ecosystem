@@ -135,6 +135,20 @@ export function registerIpcHandlers(
 
   handle("app:status", "system.status");
 
+  ipcMain.handle("calibre:choose", async (event: IpcMainInvokeEvent) => {
+    assertTrusted(event);
+    const selection = await dialog.showOpenDialog(window, { properties: ["openDirectory"] });
+    if (selection.canceled || selection.filePaths.length !== 1) return false;
+    assertTrusted(event);
+    const result = await client.request<unknown>("calibre.choose", {
+      directory: selection.filePaths[0],
+    });
+    if (!isRecord(result) || result.configured !== true) throw new BackendClientError("invalid_protocol");
+    app.relaunch();
+    app.quit();
+    return true;
+  });
+
   ipcMain.handle("calibre:list", async (event: IpcMainInvokeEvent) => {
     assertTrusted(event);
     const catalog = await client.request<unknown>("calibre.list", {});
@@ -1113,6 +1127,7 @@ export function registerIpcHandlers(
 
   return () => {
     ipcMain.removeHandler("app:status");
+    ipcMain.removeHandler("calibre:choose");
     ipcMain.removeHandler("calibre:select-cover");
     ipcMain.removeHandler("calibre:bulk-tags");
     ipcMain.removeHandler("calibre:list");

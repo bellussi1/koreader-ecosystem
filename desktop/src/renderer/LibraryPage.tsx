@@ -15,6 +15,7 @@ import {
   LibraryBig,
   LayoutGrid,
   Pencil,
+  FolderOpen,
   RefreshCw,
   Search,
   Send,
@@ -101,6 +102,7 @@ interface LibraryPageProps {
   ) => Promise<CalibreBook[]>;
   onRemoveBook?: (bookId: number) => Promise<void>;
   onSendBook?: (bookId: number, format: KindleFormat, filename: string) => Promise<KindleTransfer>;
+  onChooseLibrary?: () => Promise<boolean>;
   onRetry?: () => void;
   onRetryHardcover?: () => void;
   platformCsv?: ReadingApi["platformCsv"];
@@ -348,6 +350,7 @@ export function LibraryPage({
   onEditTagsBatch,
   onRemoveBook,
   onSendBook,
+  onChooseLibrary,
   onRetry,
   onRetryHardcover,
   platformCsv,
@@ -379,6 +382,7 @@ export function LibraryPage({
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionResult, setActionResult] = useState<string | null>(null);
+  const [folderState, setFolderState] = useState<"idle" | "picking" | "restarting" | "failed">("idle");
   const [platformCsvOpen, setPlatformCsvOpen] = useState(false);
 
   useEffect(() => {
@@ -817,9 +821,24 @@ export function LibraryPage({
           <div className="state-icon"><LibraryBig size={21} aria-hidden="true" /></div>
           <div className="state-copy">
             <strong>{tx("Não foi possível abrir a biblioteca")}</strong>
-            <p>{tx("Confira se o Calibre está instalado e se a biblioteca configurada está disponível.")}</p>
+            <p>{tx("Confira se o Calibre está instalado. Selecione a pasta da biblioteca criada no Calibre. O aplicativo será reiniciado.")}</p>
+            {folderState === "failed" && <p>{tx("Não foi possível usar essa pasta. Feche o Calibre e confira se escolheu a pasta da biblioteca.")}</p>}
           </div>
-          {onRetry ? <UiButton className="button-secondary" type="button" onClick={onRetry}>{tx("Tentar novamente")}</UiButton> : null}
+          {onChooseLibrary && (
+            <UiButton className="button-primary" type="button" disabled={folderState === "picking" || folderState === "restarting"}
+              onClick={async () => {
+                setFolderState("picking");
+                try {
+                  setFolderState(await onChooseLibrary() ? "restarting" : "idle");
+                } catch {
+                  setFolderState("failed");
+                }
+              }}>
+              <FolderOpen size={16} aria-hidden="true" />
+              {tx(folderState === "restarting" ? "Reiniciando…" : folderState === "picking" ? "Verificando…" : "Escolher biblioteca")}
+            </UiButton>
+          )}
+          {onRetry ? <UiButton disabled={folderState === "picking" || folderState === "restarting"} className="button-secondary" type="button" onClick={onRetry}>{tx("Tentar novamente")}</UiButton> : null}
         </div>
       ) : null}
       {shelf !== "calibre" && hardcoverStatus === "checking" || shelf !== "calibre" && hardcoverStatus === "loading" ? (

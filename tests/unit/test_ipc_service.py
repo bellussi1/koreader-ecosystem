@@ -1044,3 +1044,23 @@ def test_bulk_tags_reaches_confirmation_guard() -> None:
     with pytest.raises(IpcOperationError) as error:
         build_dispatcher()("calibre.bulk-tags", {})
     assert error.value.code == "invalid_payload"
+
+
+def test_choose_initial_library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from koreader_ecosystem.config import load_config
+
+    monkeypatch.delenv("READING_CALIBRE_LIBRARY", raising=False)
+    config = AppConfig(tmp_path / "missing", tmp_path / "backup", tmp_path / "state")
+    selected = tmp_path / "selected"
+    selected.mkdir()
+    dispatch = build_dispatcher(lambda: config, lambda _: [])
+    payload = {"directory": str(selected)}
+    with pytest.raises(IpcOperationError):
+        dispatch("calibre.choose", payload)
+    assert not config.state_root.exists()
+    (selected / "metadata.db").touch()
+    assert dispatch("calibre.choose", payload) == {"configured": True}
+    assert load_config(config.state_root / "config.json").calibre_library == selected
+    monkeypatch.setenv("READING_CALIBRE_LIBRARY", str(tmp_path))
+    with pytest.raises(IpcOperationError):
+        dispatch("calibre.choose", payload)

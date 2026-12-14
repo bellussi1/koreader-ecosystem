@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from collections.abc import Callable, Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, TextIO
@@ -16,7 +17,7 @@ from koreader_ecosystem.calibre_catalog import (
     load_calibre_catalog,
 )
 from koreader_ecosystem.calibre_library import CalibreLibraryError
-from koreader_ecosystem.config import AppConfig, ConfigError, load_config
+from koreader_ecosystem.config import AppConfig, ConfigError, load_config, save_config
 from koreader_ecosystem.hardcover import (
     HARDCOVER_APP_DAILY_REQUEST_LIMIT,
     HARDCOVER_REQUEST_WINDOW_SECONDS,
@@ -340,6 +341,7 @@ def build_dispatcher(
         allowed = {
             "system.status",
             "calibre.list",
+            "calibre.choose",
             "calibre.bulk-tags",
             "calibre.preview-import",
             "calibre.add-import",
@@ -906,6 +908,26 @@ def build_dispatcher(
             config = config_loader()
         except ConfigError:
             raise IpcOperationError("configuration_unavailable") from None
+
+        if operation == "calibre.choose":
+            directory = payload.get("directory")
+            if (
+                set(payload) != {"directory"}
+                or not isinstance(directory, str)
+                or not Path(directory).is_absolute()
+                or "READING_CALIBRE_LIBRARY" in os.environ
+                or (config.calibre_library / "metadata.db").is_file()
+            ):
+                raise IpcOperationError("invalid_payload")
+            try:
+                library = Path(directory).resolve(strict=True)
+                if not (library / "metadata.db").is_file():
+                    raise IpcOperationError("calibre_unavailable")
+                catalog_loader(library)
+                save_config(replace(config, calibre_library=library))
+            except OSError, ValueError, ConfigError, CalibreCatalogError:
+                raise IpcOperationError("calibre_unavailable") from None
+            return {"configured": True}
 
         if operation.startswith("profile-recovery."):
             if profile_restore_root is None:

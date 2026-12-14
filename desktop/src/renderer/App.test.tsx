@@ -51,6 +51,7 @@ function setup() {
     const reading: ReadingApi = {
       app: { status: vi.fn().mockResolvedValue({ status: "ready", protocol_version: 1 }) },
       calibre: {
+        chooseCalibreLibrary: vi.fn(),
         list: vi.fn().mockResolvedValue({ books: [], total: 0 }),
         selectImport: vi.fn().mockResolvedValue(null),
         addImport: vi.fn(),

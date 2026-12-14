@@ -34,6 +34,19 @@ function book(bookId: number, title: string, authors: string[]): CalibreBook {
 }
 
 describe("LibraryPage", () => {
+  it("offers a local folder only after failure and keeps errors private", async () => {
+    const choose = vi.fn().mockRejectedValueOnce(new Error("private/path")).mockResolvedValue(true);
+    const { rerender } = render(<LibraryPage books={[]} status="error" onChooseLibrary={choose} />);
+    const action = screen.getByRole("button", { name: "Escolher biblioteca" });
+    fireEvent.click(action);
+    expect(await screen.findByText(/Não foi possível usar essa pasta/)).toBeTruthy();
+    expect(screen.queryByText(/private/)).toBeNull();
+    fireEvent.click(action);
+    expect(await screen.findByText(/Reiniciando/)).toBeTruthy();
+    rerender(<LibraryPage books={[]} status="ready" onChooseLibrary={choose} />);
+    expect(screen.queryByRole("button", { name: "Escolher biblioteca" })).toBeNull();
+  });
+
   it("keeps numeric order without sorting again for each search", () => {
     const books = [10, 2].map(id => book(id, "Livro " + id, ["Autora"]));
     render(<LibraryPage books={books} status="ready" />);

@@ -36,10 +36,12 @@ export const allowedOperations = [
   "platform-csv.list",
   "platform-csv.confirm",
   "platform-csv.export",
+  "calibre.choose",
 ] as const;
 export type AllowedOperation = (typeof allowedOperations)[number];
 export type IpcChannel =
   | "app:status"
+  | "calibre:choose"
   | "calibre:list"
   | "calibre:select-import"
   | "calibre:select-cover"
@@ -530,6 +532,7 @@ export interface ReadingApi {
     status(): Promise<ServiceStatus>;
   };
   calibre: {
+    chooseCalibreLibrary(): Promise<boolean>;
     list(): Promise<CalibreCatalog>;
     selectImport(): Promise<CalibreImportBatch | null>;
     addImport(
@@ -1459,6 +1462,7 @@ export function createReadingApi(transport: IpcTransport): ReadingApi {
       status: async () => asServiceStatus(await transport.invoke("app:status")),
     }),
     calibre: Object.freeze({
+      chooseCalibreLibrary: async () => (await transport.invoke("calibre:choose")) === true,
       list: async () => asCalibreCatalog(await transport.invoke("calibre:list")),
       selectImport: async () => {
         const result = await transport.invoke("calibre:select-import");
