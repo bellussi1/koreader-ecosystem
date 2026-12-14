@@ -2,6 +2,7 @@ import MakerSquirrel from "@electron-forge/maker-squirrel";
 import MakerZIP from "@electron-forge/maker-zip";
 import VitePlugin from "@electron-forge/plugin-vite";
 import type { ForgeConfig } from "@electron-forge/shared-types";
+import { cp, copyFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -78,7 +79,18 @@ function isPackageUserData(candidate: string): boolean {
   return /\.(?:epub|azw\d*|mobi|pdf)$/i.test(filename);
 }
 
+const vendorDirectory = path.resolve(projectRoot, "../build/squirrel-vendor");
 const config: ForgeConfig = {
+  hooks: {
+    preMake: async () => {
+      // Squirrel invokes 7z.exe, but electron-winstaller ships architecture-qualified names.
+      const source = path.join(projectRoot, "node_modules/electron-winstaller/vendor");
+      await cp(source, vendorDirectory, { recursive: true });
+      for (const ext of ["dll", "exe"]) {
+        await copyFile(path.join(source, `7z-x64.${ext}`), path.join(vendorDirectory, `7z.${ext}`));
+      }
+    },
+  },
   buildIdentifier: `v${appVersion}-release`,
   packagerConfig: {
     asar: true,
@@ -92,6 +104,7 @@ const config: ForgeConfig = {
   },
   makers: [
     new MakerSquirrel({
+      vendorDirectory,
       name: "koreader-ecosystem",
       authors: "KOReader Ecosystem contributors",
       description: "Biblioteca local, Calibre e sincronização KOReader",
