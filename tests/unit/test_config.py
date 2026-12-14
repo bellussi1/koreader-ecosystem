@@ -241,3 +241,19 @@ def test_load_config_rejects_invalid_files(tmp_path: Path, contents: str) -> Non
 
     with pytest.raises(ConfigError):
         load_config(config_path)
+
+
+def test_discover_single_english_library_without_overriding_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.delenv("READING_CALIBRE_LIBRARY", raising=False)
+    monkeypatch.setenv("READING_STATE_ROOT", str(tmp_path / "state"))
+    library = tmp_path / "Calibre Library"
+    library.mkdir()
+    (library / "metadata.db").touch()
+    path = tmp_path / "config.json"
+    assert load_config(path).calibre_library == library
+    configured = tmp_path / "other"
+    path.write_text(json.dumps({"calibre_library": str(configured)}))
+    assert load_config(path).calibre_library == configured

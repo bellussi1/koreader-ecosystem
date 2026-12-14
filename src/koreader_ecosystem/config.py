@@ -149,10 +149,18 @@ def load_config(path: Path | None = None) -> AppConfig:
         except OSError, TypeError, ValueError:
             pass
     state_value = os.environ.get("READING_STATE_ROOT", configured_state_root)
-    library_value = os.environ.get(
-        "READING_CALIBRE_LIBRARY",
-        values.get("calibre_library", Path.home() / "Biblioteca do calibre"),
-    )
+    library_value = os.environ.get("READING_CALIBRE_LIBRARY", values.get("calibre_library"))
+    if "calibre_library" not in values and "READING_CALIBRE_LIBRARY" not in os.environ:
+        library_value = Path.home() / "Biblioteca do calibre"
+        english = Path.home() / "Calibre Library"
+        if (
+            not library_value.exists()
+            and (english / "metadata.db").is_file()
+            and not (
+                _path_setting(state_value, "state_root") / "application-state.sqlite3"
+            ).exists()
+        ):
+            library_value = english
     repository_value = os.environ.get(
         "READING_RESTIC_REPOSITORY",
         values.get(
