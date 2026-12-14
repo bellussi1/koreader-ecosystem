@@ -116,9 +116,9 @@ describe("ReadingHistoryPanel", () => {
   it("localizes the KOReader history entry point in English", () => {
     render(<ReadingHistoryPanel language="en" books={[]} deviceConnected={false} />);
 
-    expect(screen.getByRole("heading", { name: "KOReader → local history → Calibre" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Reading history and annotations" })).toBeTruthy();
     expect((screen.getByRole("button", { name: "Read Kindle history" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("Connect the Kindle over USB to read KOReader history.")).toBeTruthy();
+    expect(screen.getByText("Connect the Kindle over USB and keep the USB connection screen open.")).toBeTruthy();
   });
 
   it("localizes the imported history review in English", async () => {

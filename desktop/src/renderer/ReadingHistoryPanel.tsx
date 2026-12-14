@@ -494,25 +494,13 @@ export function ReadingHistoryPanel({
       <header className="reading-history-heading">
         <div className="reading-history-icon"><BookOpenCheck size={19} aria-hidden="true" /></div>
         <div>
-          <span className="eyebrow">{tx("HISTÓRICO DE LEITURA")}</span>
-          <h2 id="reading-history-title">{tx("KOReader → histórico local → Calibre")}</h2>
-          <p>{tx("O progresso e as anotações são importados localmente. A escrita no Calibre fica numa revisão separada.")}</p>
-        </div>
-      </header>
-
-      <div className="reading-history-start">
-        <div>
-          <strong>{preview
-            ? `${preview.summary.book_count} ${tx(preview.summary.book_count === 1 ? "livro encontrado" : "livros encontrados")}`
-            : tx("Importe a leitura do Kindle")}</strong>
-          <span>
-            {deviceConnected
-              ? tx("Deixe o Kindle na tela USB conectado. A leitura da origem é somente cópia.")
-              : tx("Conecte o Kindle por USB para ler o histórico do KOReader.")}
-          </span>
+          <h2 id="reading-history-title">{tx("Histórico e anotações")}</h2>
+          <p>{deviceConnected
+            ? tx("Confira o que você leu antes de importar. A prévia não altera o Kindle nem o Calibre.")
+            : tx("Conecte o Kindle por USB e mantenha aberta a tela “Conectado ao computador”.")}</p>
         </div>
         <UiButton
-          className="button-primary"
+          className="button-secondary"
           type="button"
           onClick={() => void readDeviceHistory()}
           disabled={!deviceConnected || busy !== null}
@@ -520,11 +508,7 @@ export function ReadingHistoryPanel({
           <RefreshCw size={14} className={busy === "preview" ? "spin" : undefined} aria-hidden="true" />
           {tx(busy === "preview" ? "Lendo…" : "Ler histórico do Kindle")}
         </UiButton>
-      </div>
-
-      {!deviceConnected ? (
-        <p className="reading-inline-hint">{tx("Conecte o Kindle por USB e mantenha aberta a tela “Conectado ao computador”.")}</p>
-      ) : null}
+      </header>
 
       {notice ? (
         <p className={`reading-status reading-status-${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}>
