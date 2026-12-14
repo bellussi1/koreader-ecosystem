@@ -676,6 +676,21 @@ export function LibraryPage({
 
       {(isCalibre ? status === "ready" : hardcoverStatus === "ready") && (
       <div className="library-toolbar">
+        <label className="search-field">
+          <Search size={19} strokeWidth={2} aria-hidden="true" />
+          <span className="visually-hidden">{tx("Buscar nesta estante")}</span>
+          <UiInput
+            ref={searchInputRef}
+            type="search"
+            aria-label={tx("Buscar nesta estante")}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={tx(shelf === "calibre" ? "Título, autor, série, editora, tag ou ISBN" : "Título ou autor no Hardcover")}
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+          />
+          <kbd>Ctrl K</kbd>
+        </label>
         <div className="library-toolbar-actions">
           <div className="sort-field sort-field-primary">
             <SlidersHorizontal size={16} aria-hidden="true" />
@@ -739,21 +754,6 @@ export function LibraryPage({
             </div>
           </details>
         </div>
-        <label className="search-field">
-          <Search size={19} strokeWidth={2} aria-hidden="true" />
-          <span className="visually-hidden">{tx("Buscar nesta estante")}</span>
-          <UiInput
-            ref={searchInputRef}
-            type="search"
-            aria-label={tx("Buscar nesta estante")}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={tx(shelf === "calibre" ? "Título, autor, série, editora, tag ou ISBN" : "Título ou autor no Hardcover")}
-            value={search}
-            onChange={(event) => setSearch(event.currentTarget.value)}
-          />
-          <kbd>Ctrl K</kbd>
-        </label>
         <UiButton
           className="view-mode-field"
           type="button"

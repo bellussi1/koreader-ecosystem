@@ -71,6 +71,13 @@ describe("LibraryPage", () => {
     expect(open).toHaveBeenCalledOnce();
   });
 
+  it("puts search before sorting in keyboard order", () => {
+    render(<LibraryPage books={[book(1, "Atlas", ["Ana"])]} status="ready" />);
+    const search = screen.getByRole("searchbox");
+    const sort = screen.getByLabelText("Ordenar estante");
+    expect(search.compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("keeps numeric order without sorting again for each search", () => {
     const books = [10, 2].map(id => book(id, "Livro " + id, ["Autora"]));
     render(<LibraryPage books={books} status="ready" />);

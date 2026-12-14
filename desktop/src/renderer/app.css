@@ -1570,7 +1570,7 @@ button { color: inherit; }
 /* Library controls follow the compact Hardcover shelf toolbar without horizontal scrolling. */
 .library-toolbar {
   display: grid;
-  grid-template-columns: auto minmax(180px, 1fr) auto auto auto;
+  grid-template-columns: minmax(180px, 1fr) auto auto auto auto;
   gap: 9px;
   align-items: center;
 }
@@ -1694,7 +1694,7 @@ button { color: inherit; }
   position: absolute;
   z-index: 15;
   top: calc(100% + 7px);
-  left: 0;
+  right: 0;
   width: min(360px, calc(100vw - 32px));
   padding: 12px;
   border: 1px solid #46566f;
@@ -1826,6 +1826,10 @@ button { color: inherit; }
 }
 .catalog-book-card-shelf.hardcover-book-card .catalog-book-copy { min-height: 44px; }
 
+@media (min-width: 521px) and (max-width: 920px) {
+  .toolbar-filter-panel { right: auto; left: -160px; }
+}
+
 @media (max-width: 920px) {
   .library-toolbar {
     grid-template-columns: auto 1fr auto;
@@ -1868,7 +1872,6 @@ button { color: inherit; }
   .library-toolbar .search-field kbd { display: none; }
   .filter-fields { grid-template-columns: minmax(0, 1fr); }
   .filter-edition-option, .filter-panel-hint { grid-column: 1; }
-  .toolbar-filter-panel { left: auto; right: 0; }
   .catalog-book-card-shelf .book-card-actions { gap: 3px; }
   .catalog-book-card-shelf .book-action-button { height: 32px; min-height: 32px; max-height: 32px; }
 }
@@ -2134,9 +2137,6 @@ button { color: inherit; }
   }
   .catalog-book-card-shelf .book-action-button svg {
     display: none;
-  }
-  .library-toolbar > .search-field {
-    grid-row: 1;
   }
   .pagination-button {
     min-width: 0;
