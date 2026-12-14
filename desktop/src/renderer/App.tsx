@@ -81,6 +81,13 @@ export function App() {
     }
   };
   const [page, setPage] = useState<AppPage>("library");
+  const focusBackupPassword = useRef(false);
+  useEffect(() => {
+    if (page === "settings" && focusBackupPassword.current) {
+      focusBackupPassword.current = false;
+      document.getElementById("restic-password")?.focus();
+    }
+  }, [page]);
   const [books, setBooks] = useState<CalibreBook[]>([]);
   const [libraryStatus, setLibraryStatus] = useState<LibraryStatus>("loading");
   const [serviceStatus, setServiceStatus] = useState<ServiceStatus | null>(null);
@@ -423,6 +430,10 @@ export function App() {
         ) : null}
         {page === "kindle" ? (
           <KindlePage
+            onSetupBackup={() => {
+              focusBackupPassword.current = true;
+              setPage("settings");
+            }}
             language={language}
             calibreBooks={books}
             status={kindleStatus}
@@ -437,6 +448,7 @@ export function App() {
         ) : null}
         {page === "settings" ? (
           <SettingsPage
+            onOpenBackup={() => setPage("kindle")}
             status={libraryStatus}
             service={serviceStatus}
             hardcoverStatus={hardcoverStatus}
@@ -511,6 +523,7 @@ function formatKindleCheckTime(value: string | null, language: UiLanguage = "pt-
 }
 
 function KindlePage({
+  onSetupBackup,
   language,
   calibreBooks,
   status,
@@ -523,6 +536,7 @@ function KindlePage({
   onRefresh,
 }: {
   language: UiLanguage;
+  onSetupBackup(): void;
   calibreBooks: CalibreBook[];
   status: KindleStatus | null;
   checkedAt: string | null;
@@ -553,7 +567,7 @@ function KindlePage({
   const connectionMessage = !status
     ? tx("Aguardando a primeira verificação automática.")
     : connected
-      ? tx("O Kindle está visível por USB/MTP. Antes de enviar, o app também verifica o backup e o arquivo escolhido.")
+      ? tx("Para incluir o Kindle no backup, selecione a opção com Kindle e mantenha o cabo conectado.")
       : status.reason_code === "multiple_devices"
         ? tx("Mais de um dispositivo Kindle foi encontrado. Deixe apenas o aparelho desejado conectado.")
         : status.reason_code === "storage_not_found" || status.reason_code === "multiple_storages"
@@ -565,7 +579,7 @@ function KindlePage({
     <section className="future-page" aria-labelledby="kindle-title">
       <div className="page-heading">
         <div className="page-heading-copy">
-          <h1 id="kindle-title">{language === "en" ? "KOReader & sync" : "Kindle e sincronização"}</h1>
+          <h1 id="kindle-title">{translate(language, "nav.sync")}</h1>
         </div>
       </div>
 
@@ -588,9 +602,12 @@ function KindlePage({
         </UiButton>
       </div>
 
+      <BackupPanel language={language} deviceConnected={deviceConnected} onSetupBackup={onSetupBackup} />
+
       <ReadingHistoryPanel language={language} books={calibreBooks} deviceConnected={connected} />
 
-      <div className="next-steps device-guidance">
+      <details className="next-steps device-guidance">
+        <summary>{tx("Como enviar livros e sincronizar com o Hardcover")}</summary>
         <article className="next-step">
           <span className="step-number">01</span>
           <div><h3>{tx("Envio protegido")}</h3><p>{tx("Exporta do Calibre, salva em documents/Books e nunca substitui um arquivo existente.")}</p></div>
@@ -606,15 +623,18 @@ function KindlePage({
           <div><h3>{tx("Estantes Hardcover")}</h3><p>{hardcoverSummary} {language === "en" ? "Reading progress is sent from the Kindle by KOReader over Wi-Fi; this check only reports requests made by the app." : "O progresso de leitura é enviado do Kindle pelo KOReader via Wi-Fi; esta checagem acompanha apenas a consulta feita pelo aplicativo."}</p></div>
           <span className="step-state">{tx(hardcoverStatus === "ready" ? "Consulta concluída" : hardcoverStatus === "error" ? "Consulta com falha" : hardcoverStatus === "unconfigured" ? "Sem conexão" : "Atualizando")}</span>
         </article>
-      </div>
-
-      <BackupPanel language={language} deviceConnected={deviceConnected} />
+      </details>
     </section>
   );
 }
 
-function BackupPanel({ language, deviceConnected }: { language: UiLanguage; deviceConnected: boolean }) {
+function BackupPanel({ language, deviceConnected, onSetupBackup }: {
+  language: UiLanguage;
+  deviceConnected: boolean;
+  onSetupBackup(): void;
+}) {
   const tx = (text: string) => localizeText(language, text);
+  const [needsPassword, setNeedsPassword] = useState<boolean | null>(null);
   const [snapshots, setSnapshots] = useState<BackupSnapshot[]>([]);
   const [snapshotsState, setSnapshotsState] = useState<"loading" | "ready" | "empty" | "error">("loading");
   const [selectedSnapshotId, setSelectedSnapshotId] = useState("");
@@ -626,12 +646,21 @@ function BackupPanel({ language, deviceConnected }: { language: UiLanguage; devi
   const [profileApplyResult, setProfileApplyResult] = useState<ProfileRecoveryResult | null>(null);
   const [confirmingProfileRecovery, setConfirmingProfileRecovery] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
-  const [statusMessage, setStatusMessage] = useState("Consultando os snapshots locais…");
+  const [statusMessage, setStatusMessage] = useState("Consultando os backups…");
   const [statusKind, setStatusKind] = useState<"info" | "success" | "error">("info");
 
   const refreshSnapshots = useCallback(async () => {
     setSnapshotsState("loading");
     try {
+      const credentials = await window.reading.backup.credentials().catch(() => null);
+      setNeedsPassword(credentials?.password_configured === false);
+      if (credentials?.password_configured === false) {
+        setSnapshots([]);
+        setSelectedSnapshotId("");
+        setSnapshotsState("empty");
+        setStatusMessage("");
+        return;
+      }
       const result = await window.reading.backup.list();
       const newestFirst = [...result].sort(
         (left, right) => new Date(right.time).getTime() - new Date(left.time).getTime(),
@@ -641,11 +670,7 @@ function BackupPanel({ language, deviceConnected }: { language: UiLanguage; devi
       setSelectedSnapshotId((current) =>
         newestFirst.some((snapshot) => snapshot.id === current) ? current : (newestFirst[0]?.id ?? ""),
       );
-      setStatusMessage(
-        newestFirst.length > 0
-          ? language === "en" ? `${newestFirst.length} encrypted snapshots available on this computer.` : newestFirst.length + " snapshots criptografados disponíveis neste computador."
-          : language === "en" ? "There are no snapshots in this local repository yet." : "Ainda não há snapshots neste repositório local.",
-      );
+      setStatusMessage("");
       setStatusKind("info");
     } catch (error) {
       setSnapshots([]);
@@ -660,7 +685,7 @@ function BackupPanel({ language, deviceConnected }: { language: UiLanguage; devi
   }, [refreshSnapshots]);
 
   const createBackup = async () => {
-    if (busy) return;
+    if (busy || needsPassword || (includeKindle && !deviceConnected)) return;
     setBusy(true);
     setStatusMessage("Verificando o Calibre e criando o snapshot criptografado…");
     setStatusKind("info");
@@ -782,41 +807,53 @@ function BackupPanel({ language, deviceConnected }: { language: UiLanguage; devi
       <div className="backup-panel-heading">
         <div className="backup-panel-icon"><HardDrive size={18} aria-hidden="true" /></div>
         <div className="backup-panel-heading-copy">
-      <span className="eyebrow">{tx("PROTEÇÃO LOCAL")}</span>
-      <h2 id="backup-panel-title">{tx("Backup e restauração")}</h2>
-      <p>{tx("Os snapshots são criptografados pelo Restic e ficam neste computador.")}</p>
+          <h2 id="backup-panel-title">{tx("Backup e restauração")}</h2>
+          <p>{needsPassword
+            ? tx("Escolha uma senha para proteger as cópias neste computador.")
+            : snapshotsState === "ready" && snapshots[0]
+              ? `${tx("Último backup local")} · ${formatSnapshotTime(snapshots[0].time, language)} · ${formatSnapshotScope(snapshots[0].scope, snapshots[0].includes_app_state === true, language)}`
+              : snapshotsState === "empty"
+                ? tx("Você ainda não tem um backup neste computador.")
+                : tx("As cópias ficam neste computador.")}</p>
         </div>
-    <span className="backup-local-badge">{tx("Somente local")}</span>
-      </div>
-
-      <div className="backup-controls">
-        <label className="backup-content-choice">
-        <span>{tx("Conteúdo do backup")}</span>
-          <UiSelect
-            value={includeKindle ? "kindle" : "calibre"}
-            onChange={(event) => setIncludeKindle(event.currentTarget.value === "kindle")}
-            disabled={busy}
-          >
-        <option value="calibre">{tx("Calibre + dados locais do app")}</option>
-        <option value="kindle" disabled={!deviceConnected}>{tx("Calibre + Kindle + dados locais do app")}</option>
-          </UiSelect>
-        </label>
-        {!deviceConnected ? (
-      <p className="backup-device-hint">{tx("O Kindle não está conectado. O backup Calibre e dos dados do app continua disponível.")}</p>
-        ) : (
-      <p className="backup-device-hint">{tx("O Kindle está disponível; deixe-o na tela USB para incluí-lo.")}</p>
+        {needsPassword && (
+          <UiButton className="button-primary" type="button" onClick={onSetupBackup}>
+            {tx("Configurar senha do backup")}
+          </UiButton>
         )}
-        <UiButton className="button-primary backup-create-button" type="button" onClick={() => void createBackup()} disabled={busy}>
-          {busy ? <LoaderCircle size={15} className="spin" aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />}
-      {tx(busy ? "Aguarde…" : "Criar e verificar backup")}
-        </UiButton>
       </div>
-  <p className="backup-safety-note">{tx("O backup inclui configuração, histórico de operações e estado local do app. O aplicativo exige o Calibre fechado e valida metadata.db; com a verificação ativa, restaura o snapshot em uma área temporária e compara os arquivos.")}</p>
 
-      <div className="backup-restore">
+      {needsPassword === false && (
+        <div className="backup-controls">
+          <label className="backup-content-choice">
+            <span>{tx("Conteúdo do backup")}</span>
+            <UiSelect
+              value={includeKindle ? "kindle" : "calibre"}
+              onChange={(event) => setIncludeKindle(event.currentTarget.value === "kindle")}
+              disabled={busy}
+            >
+              <option value="calibre">{tx("Calibre + dados locais do app")}</option>
+              <option value="kindle" disabled={!deviceConnected}>{tx("Calibre + Kindle + dados locais do app")}</option>
+            </UiSelect>
+          </label>
+          <p className="backup-device-hint">
+            {includeKindle && !deviceConnected
+              ? tx("Reconecte o Kindle ou escolha apenas o Calibre.")
+              : tx("Feche o Calibre. O app testa a restauração em uma pasta temporária.")}
+          </p>
+          <UiButton className="button-primary backup-create-button" type="button" onClick={() => void createBackup()}
+            disabled={busy || snapshotsState === "loading" || (includeKindle && !deviceConnected)}>
+            {busy ? <LoaderCircle size={15} className="spin" aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />}
+            {tx(busy ? "Aguarde…" : "Criar e verificar backup")}
+          </UiButton>
+        </div>
+      )}
+
+      <details className="backup-restore">
+        <summary>{tx("Restaurar arquivos ou recuperar perfil")}</summary>
         <div className="backup-restore-heading">
           <div>
-        <h3>{tx("Snapshots disponíveis")}</h3>
+            <h3>{tx("Backups disponíveis")}</h3>
         <p>{tx("Restaure para uma pasta nova e revise os arquivos antes de reabrir a biblioteca.")}</p>
           </div>
           <UiButton className="button-secondary" type="button" onClick={() => void refreshSnapshots()} disabled={busy || snapshotsState === "loading"}>
@@ -826,14 +863,14 @@ function BackupPanel({ language, deviceConnected }: { language: UiLanguage; devi
         </div>
         <div className="backup-restore-controls">
           <label className="backup-content-choice">
-        <span>{tx("Snapshot")}</span>
+        <span>{tx("Backup")}</span>
             <UiSelect
               value={selectedSnapshotId}
               onChange={(event) => { setSelectedSnapshotId(event.currentTarget.value); setConfirmingRestore(false); }}
               disabled={busy || snapshots.length === 0}
             >
               <option value="" disabled>
-          {tx(snapshotsState === "loading" ? "Carregando snapshots…" : snapshotsState === "error" ? "Snapshots indisponíveis" : "Nenhum snapshot")}
+          {tx(snapshotsState === "loading" ? "Carregando backups…" : snapshotsState === "error" ? "Backups indisponíveis" : "Nenhum backup")}
               </option>
               {snapshots.map((snapshot) => (
                 <option value={snapshot.id} key={snapshot.id}>
@@ -908,11 +945,11 @@ function BackupPanel({ language, deviceConnected }: { language: UiLanguage; devi
             </div>
           ) : null}
         </div>
-      </div>
+      </details>
 
-      <p className={"backup-operation-status backup-status-" + statusKind} role={statusKind === "error" ? "alert" : "status"} aria-live="polite">
-      {tx(statusMessage)}
-      </p>
+      {statusMessage && <p className={"backup-operation-status backup-status-" + statusKind} role={statusKind === "error" ? "alert" : "status"} aria-live="polite">
+        {tx(statusMessage)}
+      </p>}
     </section>
   );
 }
@@ -1011,6 +1048,7 @@ function formatBackupError(error: unknown, language: UiLanguage = "pt-BR"): stri
 }
 
 function SettingsPage({
+  onOpenBackup,
   status,
   service,
   hardcoverStatus,
@@ -1037,6 +1075,7 @@ function SettingsPage({
   hardcoverFetchedAt: string | null;
   hardcoverErrorCode: string | null;
   language: UiLanguage;
+  onOpenBackup(): void;
   onLanguageChange(language: UiLanguage): void;
   onConfigureHardcover(token: string): Promise<void>;
   onReconcileHardcover(): Promise<HardcoverReconciliationResult>;
@@ -1234,9 +1273,7 @@ function SettingsPage({
     <section className="settings-page" aria-labelledby="settings-title">
       <div className="page-heading">
         <div className="page-heading-copy">
-          <span className="eyebrow">{translate(language, "settings.eyebrow")}</span>
           <h1 id="settings-title">{translate(language, "settings.title")}</h1>
-          <p>{translate(language, "settings.description")}</p>
         </div>
       </div>
 
@@ -1258,6 +1295,55 @@ function SettingsPage({
             </UiSelect>
           </label>
         </div>
+      </section>
+
+      <section className="settings-panel settings-restic-panel" aria-labelledby="restic-settings-title">
+        <div className="settings-panel-heading">
+          <div className="settings-icon"><HardDrive size={19} aria-hidden="true" /></div>
+          <div className="settings-heading-copy">
+          <h2 id="restic-settings-title">{tx("Senha do backup")}</h2>
+          <p>{tx(resticLoading ? "Verificando o Gerenciador de Credenciais…" : resticConfigured === true ? "A senha está protegida pelo Windows." : "Crie uma senha para o primeiro backup. Se já tem uma cópia, use a senha original.")}</p>
+          </div>
+          {resticConfigured === true && !changingResticPassword ? (
+            <UiButton className="button-secondary settings-change-key" type="button" onClick={() => { setChangingResticPassword(true); setResticMessage(null); setResticMessageKind(null); }}>
+            {tx("Trocar senha")}
+            </UiButton>
+          ) : null}
+        </div>
+        {showResticPasswordForm ? (
+          <form className="credential-form" onSubmit={(event) => void submitResticPassword(event)}>
+          <label htmlFor="restic-password"><span>{tx("Senha do repositório")}</span></label>
+            <div className="credential-input-row">
+              <UiInput
+                id="restic-password"
+                type="password"
+                autoComplete="new-password"
+                spellCheck={false}
+                value={resticPassword}
+                onChange={(event) => setResticPassword(event.currentTarget.value)}
+            placeholder={tx("Digite a senha do backup")}
+                maxLength={4096}
+                aria-describedby="restic-password-hint"
+              />
+              <UiButton className="button-primary" type="submit" disabled={!resticPassword.trim() || savingResticPassword}>
+                {savingResticPassword ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : null}
+            {savingResticPassword ? tx("Guardando…") : tx("Salvar no Windows")}
+              </UiButton>
+              {changingResticPassword ? (
+                <UiButton className="button-quiet settings-cancel-key" type="button" disabled={savingResticPassword} onClick={() => { setChangingResticPassword(false); setResticPassword(""); setResticMessage(null); setResticMessageKind(null); }}>
+              {tx("Cancelar")}
+                </UiButton>
+              ) : null}
+            </div>
+          <p className="credential-hint" id="restic-password-hint">{tx("Guarde a senha também fora deste computador. Sem ela, não será possível restaurar seus arquivos.")}</p>
+          </form>
+        ) : (
+        <div className="credential-saved"><ShieldCheck size={17} aria-hidden="true" /><p>{tx("A senha permanece no Gerenciador de Credenciais do Windows e não é exportada.")}</p></div>
+        )}
+        {resticMessageKind === "success" && (
+          <UiButton type="button" className="button-primary" onClick={onOpenBackup}>{tx("Ir para o backup")}</UiButton>
+        )}
+        {resticMessage ? <p className={"credential-message credential-message-" + resticMessageKind} role={resticMessageKind === "error" ? "alert" : "status"}>{resticMessage}</p> : null}
       </section>
 
       <div className="settings-status-grid" aria-label={tx("Estado das conexões")}>
@@ -1506,53 +1592,6 @@ function SettingsPage({
           <p className="hardcover-budget-alert" role="alert">{tx("O contador local não está disponível; chamadas foram bloqueadas por segurança.")}</p>
           ) : null}
         </div>
-      </section>
-
-      <section className="settings-panel settings-restic-panel" aria-labelledby="restic-settings-title">
-        <div className="settings-panel-heading">
-          <div className="settings-icon"><HardDrive size={19} aria-hidden="true" /></div>
-          <div className="settings-heading-copy">
-          <span className="eyebrow">{tx("BACKUP LOCAL CRIPTOGRAFADO")}</span>
-          <h2 id="restic-settings-title">{tx("Senha do Restic")}</h2>
-          <p>{tx(resticLoading ? "Verificando o Gerenciador de Credenciais…" : resticConfigured === true ? "A senha está protegida pelo Windows." : "Cadastre a senha usada para abrir o repositório.")}</p>
-          </div>
-          {resticConfigured === true && !changingResticPassword ? (
-            <UiButton className="button-secondary settings-change-key" type="button" onClick={() => { setChangingResticPassword(true); setResticMessage(null); setResticMessageKind(null); }}>
-            {tx("Trocar senha")}
-            </UiButton>
-          ) : null}
-        </div>
-        {showResticPasswordForm ? (
-          <form className="credential-form" onSubmit={(event) => void submitResticPassword(event)}>
-          <label htmlFor="restic-password"><span>{tx("Senha do repositório")}</span></label>
-            <div className="credential-input-row">
-              <UiInput
-                id="restic-password"
-                type="password"
-                autoComplete="new-password"
-                spellCheck={false}
-                value={resticPassword}
-                onChange={(event) => setResticPassword(event.currentTarget.value)}
-            placeholder={tx("Cole a senha Restic")}
-                maxLength={4096}
-                aria-describedby="restic-password-hint"
-              />
-              <UiButton className="button-primary" type="submit" disabled={!resticPassword.trim() || savingResticPassword}>
-                {savingResticPassword ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : null}
-            {savingResticPassword ? tx("Guardando…") : tx("Salvar no Windows")}
-              </UiButton>
-              {changingResticPassword ? (
-                <UiButton className="button-quiet settings-cancel-key" type="button" disabled={savingResticPassword} onClick={() => { setChangingResticPassword(false); setResticPassword(""); setResticMessage(null); setResticMessageKind(null); }}>
-              {tx("Cancelar")}
-                </UiButton>
-              ) : null}
-            </div>
-          <p className="credential-hint" id="restic-password-hint">{tx("Guarde uma cópia da senha em outro gerenciador. Sem ela, os snapshots criptografados não podem ser restaurados. O valor não volta a ser exibido.")}</p>
-          </form>
-        ) : (
-        <div className="credential-saved"><ShieldCheck size={17} aria-hidden="true" /><p>{tx("A senha permanece no Gerenciador de Credenciais do Windows e não é exportada.")}</p></div>
-        )}
-        {resticMessage ? <p className={"credential-message credential-message-" + resticMessageKind} role={resticMessageKind === "error" ? "alert" : "status"}>{resticMessage}</p> : null}
       </section>
 
       <section className="settings-panel settings-automation-panel" aria-labelledby="backup-automation-title">

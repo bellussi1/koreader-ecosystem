@@ -156,10 +156,42 @@ describe("library startup", () => {
     expect(api.kindle.status).not.toHaveBeenCalled();
     expect(api.hardcover.status).toHaveBeenCalledOnce();
     expect(api.backup.automationStatus).toHaveBeenCalledOnce();
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Kindle e sincronização" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Kindle e backup" })); });
     expect(api.kindle.status).toHaveBeenCalledOnce();
     await act(async () => vi.advanceTimersByTimeAsync(15_000));
     expect(api.kindle.status).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("backup guidance", () => {
+  it("guides a new reader to the masked password field without starting a backup", async () => {
+    const api = setup();
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Kindle e backup" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Configurar senha do backup" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Senha do repositório")));
+    expect(document.activeElement).toHaveProperty("type", "password");
+    fireEvent.change(screen.getByLabelText("Senha do repositório"), { target: { value: "fixture" } });
+    vi.mocked(api.backup.credentials).mockResolvedValue({ password_configured: true });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar no Windows" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ir para o backup" }));
+    expect(await screen.findByText("Você ainda não tem um backup neste computador.")).toBeTruthy();
+    expect(api.backup.create).not.toHaveBeenCalled();
+  });
+
+  it("shows the latest copy and keeps recovery controls collapsed", async () => {
+    const api = setup();
+    vi.mocked(api.backup.credentials).mockResolvedValue({ password_configured: true });
+    vi.mocked(api.backup.list).mockResolvedValue([
+      { id: "a", scope: "calibre_and_kindle", time: "2026-01-01T12:00:00Z", includes_app_state: true },
+      { id: "b", scope: "calibre_only", time: "2026-01-02T12:00:00Z", includes_app_state: true },
+    ]);
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Kindle e backup" }));
+    expect((await screen.findByText(/Último backup local/)).textContent).toContain("Calibre + app");
+    expect(screen.getByText("Restaurar arquivos ou recuperar perfil").closest("details")?.open).toBe(false);
+    expect(screen.getByRole("button", { name: "Criar e verificar backup" })).toBeTruthy();
+    expect(api.backup.create).not.toHaveBeenCalled();
   });
 });
 
@@ -167,8 +199,10 @@ describe("guided profile recovery", () => {
   it("previews, asks for confirmation, applies, and offers restart", async () => {
     const reading = setup();
     const { profileRecovery } = reading;
+    vi.mocked(reading.backup.credentials).mockResolvedValue({ password_configured: true });
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Kindle e sincronização" }));
+    fireEvent.click(screen.getByRole("button", { name: "Kindle e backup" }));
+    fireEvent.click(screen.getByText("Restaurar arquivos ou recuperar perfil"));
     fireEvent.click(await screen.findByRole("button", { name: "Escolher pasta restaurada" }));
 
     expect(await screen.findByText(/Schema SQLite v5/)).toBeTruthy();
@@ -220,10 +254,10 @@ describe("guided profile recovery", () => {
     fireEvent.click(screen.getByRole("button", { name: "Library" }));
     expect(screen.getByRole("heading", { name: "Library" })).toBeTruthy();
     expect(screen.getByRole("searchbox", { name: "Search this shelf" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "KOReader & sync" }));
-    expect(screen.getByRole("heading", { name: "KOReader & sync" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Kindle & backup" }));
+    expect(screen.getByRole("heading", { name: "Kindle & backup" })).toBeTruthy();
     expect(screen.getByText("Connect the Kindle over USB and leave its USB connected screen open.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Backup & restore" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Create and verify backup" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Create and verify backup" })).toBeTruthy();
   });
 });

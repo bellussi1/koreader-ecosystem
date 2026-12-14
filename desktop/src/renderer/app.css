@@ -566,7 +566,7 @@ button { color: inherit; }
 .step-number { color: var(--orange-soft); font-family: var(--serif); font-size: 17px; }
 .next-step div { min-width: 0; flex: 1; }
 .next-step h3 { margin: 0 0 4px; color: #eef2f6; font-family: var(--serif); font-size: 16px; font-weight: 500; }
-.next-step p { margin: 0; color: #9eacc0; font-size: 11px; line-height: 1.5; }
+.next-step p { margin: 0; color: #9eacc0; font-size: 13px; line-height: 1.5; }
 .step-state {
   min-width: max-content;
   color: #e2a477;
@@ -871,20 +871,10 @@ button { color: inherit; }
 .backup-panel-icon { display: grid; width: 40px; height: 40px; min-width: 40px; place-items: center; border: 1px solid rgba(136, 166, 232, 0.26); border-radius: 10px; background: rgba(136, 166, 232, 0.08); color: #b8c9ee; }
 .backup-panel-heading-copy { min-width: 0; flex: 1; }
 .backup-panel-heading h2 { margin: 2px 0 1px; color: #f1f3f7; font-family: var(--serif); font-size: 19px; font-weight: 500; }
-.backup-panel-heading p { margin: 0; color: #a8b5c8; font-size: 11px; line-height: 1.5; }
-.backup-local-badge {
-  flex: 0 0 auto;
-  padding: 5px 8px;
-  border: 1px solid rgba(136, 166, 232, 0.2);
-  border-radius: 6px;
-  background: rgba(136, 166, 232, 0.06);
-  color: #bacbed;
-  font-size: 11px;
-  font-weight: 700;
-}
-.backup-controls { display: grid; min-width: 0; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-top: 18px; }
-.backup-content-choice { display: grid; min-width: 0; gap: 5px; color: #c4cedb; font-size: 11px; font-weight: 650; }
-.backup-content-choice select { width: 100%; min-width: 0; height: 39px; padding: 0 10px; border: 1px solid #46566f; border-radius: 7px; outline: 0; background: #101a2a; color: #e9edf4; font: inherit; font-size: 11px; }
+.backup-panel-heading p { margin: 0; color: #a8b5c8; font-size: 13px; line-height: 1.5; }
+.backup-controls { display: grid; min-width: 0; grid-template-columns: minmax(220px, 310px) minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-top: 18px; }
+.backup-content-choice { display: grid; min-width: 0; gap: 5px; color: #c4cedb; font-size: 13px; font-weight: 650; }
+.backup-content-choice select { width: 100%; min-width: 0; height: 39px; padding: 0 10px; border: 1px solid #46566f; border-radius: 7px; outline: 0; background: var(--canvas-deep); color: #e9edf4; font: inherit; font-size: 13px; }
 .backup-content-choice select:focus-visible { border-color: var(--orange-soft); outline: 2px solid rgba(245, 123, 57, 0.18); outline-offset: 1px; }
 .backup-content-choice select option {
   background: #202124;
@@ -895,17 +885,17 @@ button { color: inherit; }
   margin: 0;
   padding-bottom: 8px;
   color: #a7b4c7;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.45;
 }
 .backup-create-button { min-height: 39px; }
-.backup-safety-note {
-  margin: 10px 0 0;
-  color: #909eb2;
-  font-size: 11px;
-  line-height: 1.55;
-}
-.backup-restore { min-width: 0; margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--line-soft); }
+.backup-restore { min-width: 0; margin-top: 16px; border-top: 1px solid var(--line-soft); }
+.future-page summary { padding: 14px 0; color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; }
+.future-page summary::marker { color: var(--orange-soft); }
+.future-page summary:focus-visible { outline: 2px solid var(--orange-soft); outline-offset: 2px; }
+.backup-restore:not([open]) { margin-bottom: -12px; }
+.settings-restic-panel { scroll-margin-top: 90px; }
+#restic-password { scroll-margin-top: 160px; }
 .profile-recovery-panel { display: grid; gap: 10px; margin-top: 15px; padding: 14px; border: 1px solid rgba(129, 149, 176, 0.2); border-radius: 9px; background: rgba(13, 22, 36, 0.52); }
 .profile-recovery-panel > div:first-child { display: grid; gap: 4px; }
 .profile-recovery-panel h3 { margin: 0; color: #e9edf4; font-size: 13px; }
@@ -1193,7 +1183,6 @@ button { color: inherit; }
   .backup-panel { padding: 14px; }
   .backup-panel-heading { align-items: flex-start; flex-wrap: wrap; }
   .backup-panel-heading-copy { flex-basis: calc(100% - 56px); }
-  .backup-local-badge { margin-left: 52px; }
   .backup-restore-heading { align-items: stretch; flex-direction: column; }
   .backup-restore-heading .button-secondary { width: 100%; }
   .backup-restore-controls { grid-template-columns: minmax(0, 1fr); }
@@ -1890,7 +1879,7 @@ button { color: inherit; }
   display: block;
   margin-top: 8px;
   color: #9eacbf;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.45;
 }
 .kindle-refresh-button { flex: 0 0 auto; gap: 7px; margin-left: 0; }
