@@ -235,7 +235,7 @@ function unavailableBackend(): BackendClient {
 function createSmokeTestClient(backend: BackendClient): BackendClient {
   return {
     request<T>(operation: AllowedOperation, payload: Record<string, unknown>): Promise<T> {
-      if (operation === "calibre.list") {
+      if (operation !== "system.status") {
         return Promise.reject(new BackendClientError("operation_not_allowed"));
       }
       return backend.request<T>(operation, payload);
@@ -346,7 +346,7 @@ function createMainWindow(client: BackendClient): BrowserWindow {
   return window;
 }
 
-function runPackagedSmokeTest(window: BrowserWindow, client: BackendClient): void {
+function runPackagedSmokeTest(window: BrowserWindow): void {
   if (!isSmokeTest) return;
 
   let finished = false;
@@ -365,9 +365,9 @@ function runPackagedSmokeTest(window: BrowserWindow, client: BackendClient): voi
   const timeout = setTimeout(() => void finish(1), 15_000);
   timeout.unref();
   window.once("ready-to-show", () => {
-    void client
-      .request<ServiceStatus>("system.status", {})
-      .then((status) => {
+    void window.webContents
+      .executeJavaScript('document.querySelector(".app-shell") && window.reading.app.status()')
+      .then((status: ServiceStatus) => {
         if (status.status !== "ready" || status.protocol_version !== 1) {
           throw new BackendClientError("invalid_protocol");
         }
@@ -421,7 +421,7 @@ if (!handledSquirrelEvent) {
     const serviceClient = backendHost?.client ?? unavailableBackend();
     const client = isSmokeTest ? createSmokeTestClient(serviceClient) : serviceClient;
     const window = createMainWindow(client);
-    runPackagedSmokeTest(window, client);
+    runPackagedSmokeTest(window);
 
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createMainWindow(client);

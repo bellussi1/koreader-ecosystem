@@ -21,3 +21,8 @@ it("keeps sources and dependencies outside the packaged renderer", async () => {
   expect(ignore("/.vite/build/main.cjs")).toBe(false);
   expect(ignore("/.vite/renderer/main_window/index.html")).toBe(false);
 });
+
+it("requires renderer IPC for the packaged smoke test and blocks user operations", () => {
+  expect(mainProcessSource).toContain('operation !== "system.status"');
+  expect(mainProcessSource).toContain("window.reading.app.status()");
+});

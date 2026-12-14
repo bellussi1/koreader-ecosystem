@@ -74,6 +74,9 @@ jobs:
       - name: Build the Windows installer and portable package
         run: npm --prefix desktop run make
 
+      - name: Verify packaged renderer and service IPC
+        run: ./scripts/test-electron-package.ps1
+
       - name: Prepare versioned release assets
         shell: pwsh
         run: ./scripts/prepare-electron-release.ps1 -Tag $env:GITHUB_REF_NAME

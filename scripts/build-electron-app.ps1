@@ -53,36 +53,7 @@ $hashFile = "$installer.sha256"
     Set-Content -LiteralPath $hashFile -Encoding ascii
 
 if ($SmokeTest) {
-    $applicationCandidates = @(
-        Get-ChildItem -LiteralPath $releaseOutputDirectory -Filter "KOReaderEcosystem.exe" -File -Recurse |
-            Where-Object { $_.FullName -notmatch "(?i)[\\/]make[\\/]" }
-    )
-    if ($applicationCandidates.Count -ne 1) {
-        throw "Expected one packaged Electron executable for the smoke test."
-    }
-
-    $applicationDirectory = Split-Path -Parent $applicationCandidates[0].FullName
-    $smokeProcess = Start-Process `
-        -FilePath $applicationCandidates[0].FullName `
-        -ArgumentList "--smoke-test" `
-        -WorkingDirectory $applicationDirectory `
-        -WindowStyle Hidden `
-        -PassThru `
-        -Wait
-    if ($smokeProcess.ExitCode -ne 0) {
-        throw "The packaged Electron app failed its status-only smoke test."
-    }
-
-    $outputRoot = [System.IO.Path]::GetFullPath($releaseOutputDirectory)
-    $orphanedSidecars = Get-CimInstance Win32_Process |
-        Where-Object {
-            $_.Name -eq "KOReaderEcosystem-Service.exe" -and
-            $_.ExecutablePath -and
-            $_.ExecutablePath.StartsWith($outputRoot, [System.StringComparison]::OrdinalIgnoreCase)
-        }
-    if ($orphanedSidecars) {
-        throw "The smoke test left a KOReaderEcosystem-Service.exe process running."
-    }
+    & (Join-Path $PSScriptRoot "test-electron-package.ps1")
 }
 
 Write-Output "Instalador: $installer"

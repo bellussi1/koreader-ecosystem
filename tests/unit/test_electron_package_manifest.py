@@ -78,3 +78,11 @@ def test_service_runtime_is_independent_of_qt() -> None:
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf8"))
     assert not any("pyside" in dep.lower() for dep in project["project"]["dependencies"])
     assert "--no-dev" in (root / "desktop/scripts/package-sidecar.ps1").read_text(encoding="utf8")
+
+
+def test_build_and_release_verify_packaged_ipc() -> None:
+    root = Path(__file__).resolve().parents[2]
+    for filename in ("desktop.yml", "release.yml"):
+        workflow = (root / ".github/workflows" / filename).read_text(encoding="utf8")
+        assert "test-electron-package.ps1" in workflow
+        assert workflow.index("run make") < workflow.index("test-electron-package.ps1")
