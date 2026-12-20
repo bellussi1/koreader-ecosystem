@@ -785,7 +785,7 @@ def test_hardcover_library_cache_is_written_and_used_only_for_transient_errors(
     service = ApplicationServices(_config(tmp_path), restic=FakeRestic(), hardcover=fake)  # type: ignore[arg-type]
     monkeypatch.setattr(service, "_hardcover_token_available", lambda: True)
     monkeypatch.setattr("koreader_ecosystem.services.load_hardcover_token", lambda: "local-token")
-    observed = datetime(2026, 10, 25, 16, 0, tzinfo=UTC)
+    observed = datetime.now(UTC)
     monkeypatch.setattr(
         "koreader_ecosystem.services.datetime",
         type("Clock", (), {"now": staticmethod(lambda *_args, **_kwargs: observed)}),

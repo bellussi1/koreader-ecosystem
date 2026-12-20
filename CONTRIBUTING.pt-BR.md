@@ -32,6 +32,16 @@ O Calibre é necessário para trabalhar com uma biblioteca Calibre real. Um Kind
 
 ## Verificações
 
+### Verificação offline dos READMEs
+
+Após a configuração, execute `uv run --offline --locked pytest tests/unit/test_readme_links.py -q`
+em um clone Git. O PackReady identifica links e imagens nos dois READMEs da raiz.
+Os testes conferem os caminhos relativos de arquivos e pastas rastreados pelo Git,
+inclusive maiúsculas e minúsculas. Adicione novas capturas com `git add` antes do teste.
+URLs externas, caminhos a partir da raiz do site e nomes de seções são ignorados.
+As falhas indicam arquivo, linha e destino. O teste dispensa dispositivo, biblioteca
+pessoal e acesso à rede.
+
 Execute as verificações relevantes para a sua alteração antes de abrir um pull request:
 
 ```powershell
