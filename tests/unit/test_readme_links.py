@@ -4,12 +4,20 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import pytest
-from packready.readers import markdown
+from packready.readers import markdown, web
 
 
 def missing_targets(document: Path, files: set[str]) -> list[str]:
     errors = []
-    for ref in markdown(document.read_text(encoding="utf-8")):
+    text = document.read_text(encoding="utf-8")
+    # The README badge header is raw HTML, where indentation is significant
+    # to the Markdown scanner but does not make badge links code examples.
+    header, closing, body = text.partition("</div>")
+    if text.startswith("<div ") and closing:
+        references = [*web(header + closing), *markdown("\n" * header.count("\n") + body)]
+    else:
+        references = list(markdown(text))
+    for ref in references:
         url = urlsplit(ref.target)
         if url.scheme or url.netloc or not url.path or url.path.startswith("/"):
             continue
@@ -45,3 +53,21 @@ def test_readme_fixture(tmp_path: Path, name: str) -> None:
     assert missing_targets(document, files) == []
     files.remove("docs/demo image.png")
     assert missing_targets(document, files) == [f"{name}:2: docs/demo image.png"]
+
+
+@pytest.mark.parametrize("name", ["README.md", "README.pt-BR.md"])
+def test_readme_badge_target(tmp_path: Path, name: str) -> None:
+    document = tmp_path / name
+    template = (
+        '<div align="center">\n'
+        "  <p>\n"
+        '    <a href="{target}"><img alt="MIT license" src="badge.svg" /></a>\n'
+        "  </p>\n"
+        "</div>\n\n"
+        "[License](LICENSE)\n"
+    )
+    files = {"LICENSE", "badge.svg"}
+    document.write_text(template.format(target="LICENSE"), encoding="utf-8")
+    assert missing_targets(document, files) == []
+    document.write_text(template.format(target="MISSING"), encoding="utf-8")
+    assert missing_targets(document, files) == [f"{name}:3: MISSING"]
