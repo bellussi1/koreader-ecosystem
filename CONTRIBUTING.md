@@ -32,6 +32,15 @@ Calibre is required to work with a live Calibre library. A physical Kindle is on
 
 ## Checks
 
+### Offline README checks
+
+After setup, run `uv run --offline --locked pytest tests/unit/test_readme_links.py -q`
+from a Git checkout. PackReady parses links and images in both root READMEs.
+The tests check relative paths against tracked files and folders, including
+exact capitalization. Stage new screenshots first. External URLs, site-root
+paths and heading names are skipped. Failures show the file, line and target.
+No device, personal library or network access is needed.
+
 Run the checks relevant to your change before opening a pull request:
 
 ```powershell

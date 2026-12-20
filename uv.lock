@@ -175,6 +175,7 @@ build = [
 dev = [
     { name = "lupa" },
     { name = "mypy" },
+    { name = "packready" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -190,6 +191,7 @@ build = [{ name = "nuitka", specifier = ">=4.1,<5" }]
 dev = [
     { name = "lupa", specifier = ">=2.8,<3" },
     { name = "mypy", specifier = ">=1.16,<2" },
+    { name = "packready", specifier = ">=0.4,<0.5" },
     { name = "pytest", specifier = ">=8.4,<10" },
     { name = "ruff", specifier = ">=0.12,<1" },
 ]
@@ -337,6 +339,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/7d/fa/3944b40b07da9ce895c0e6303a5ab7d53da063554f534556b134a54d6093/packaging-26.3.tar.gz", hash = "sha256:94edc256424af38762eb31306eed28beb9f0efc50a8837492c9d6fd6004aed79", size = 313412, upload-time = "2026-08-04T18:15:28.737Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/63/34/ba1c580383c9eada3711951fef0795c80b829a078d72188184bcab9dd527/packaging-26.3-py3-none-any.whl", hash = "sha256:d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c", size = 129956, upload-time = "2026-08-04T18:15:27.159Z" },
+]
+
+[[package]]
+name = "packready"
+version = "0.4.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/b6/c8/f2c4bbb96f6c57ecea5020b464c0818e2d50140625e6e898524fa0e00e50/packready-0.4.0.tar.gz", hash = "sha256:836e044558fe9abd7b81cdef65ba8cee3c6eb394a66a4c71ed81bf895fd77a3c", size = 406946, upload-time = "2026-12-19T10:27:15.7Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/45/d7/23a70c17d1d8ff4e63f73a3a79987d8fc408edadf2b0a2693e613844e666/packready-0.4.0-py3-none-any.whl", hash = "sha256:c2fafd8dbb3c95ac08af19030b1b76520febda0eadbc372fc8be1f5d89769afa", size = 388833, upload-time = "2026-12-19T10:27:14.229Z" },
 ]
 
 [[package]]

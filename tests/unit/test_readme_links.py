@@ -1,0 +1,47 @@
+import posixpath
+import subprocess
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+import pytest
+from packready.readers import markdown
+
+
+def missing_targets(document: Path, files: set[str]) -> list[str]:
+    errors = []
+    for ref in markdown(document.read_text(encoding="utf-8")):
+        url = urlsplit(ref.target)
+        if url.scheme or url.netloc or not url.path or url.path.startswith("/"):
+            continue
+        target = posixpath.normpath(unquote(url.path))
+        if target not in files:
+            errors.append(f"{document.name}:{ref.line}: {target}")
+    return errors
+
+
+@pytest.mark.parametrize("name", ["README.md", "README.pt-BR.md"])
+def test_readme_links(name: str) -> None:
+    root = Path(__file__).resolve().parents[2]
+    # Use Git's exact spelling, even on case-insensitive Windows filesystems.
+    tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=root)
+    files = {
+        path for path in tracked.decode("utf-8").split("\0") if path and (root / path).is_file()
+    }
+    files.update(parent.as_posix() for file in tuple(files) for parent in Path(file).parents)
+    errors = missing_targets(root / name, files)
+    assert not errors, "Missing README targets:\n" + "\n".join(errors)
+
+
+@pytest.mark.parametrize("name", ["README.md", "README.pt-BR.md"])
+def test_readme_fixture(tmp_path: Path, name: str) -> None:
+    document = tmp_path / name
+    document.write_text(
+        "[Guide](docs/guide.md#start) [Web](https://example.invalid) [Top](#top)\n"
+        "![Demo](docs/demo%20image.png)\n"
+        "`[example](not-a-link.md)`\n",
+        encoding="utf-8",
+    )
+    files = {"docs/guide.md", "docs/demo image.png"}
+    assert missing_targets(document, files) == []
+    files.remove("docs/demo image.png")
+    assert missing_targets(document, files) == [f"{name}:2: docs/demo image.png"]
