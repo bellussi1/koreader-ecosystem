@@ -36,6 +36,18 @@ The app does not automatically link a local Calibre file to a Hardcover edition.
 
 On **Library**, choose **CSV history**, select Goodreads, StoryGraph, or Maratona as the source, then choose a CSV file. Review the suggested column mapping (title and author are required), adjust fields that do not match, and choose **Preview using these columns**. Reviews are unmapped by default; map that column explicitly if you want to import them. Only values from mapped columns are kept; ignored columns and private notes are discarded. Review the row counts, warnings, and books before confirming. Confirmed imports are stored locally and do not update Hardcover or Calibre.
 
+For a quick check, save these two lines as a comma-separated CSV in UTF-8, with or without a byte order mark (BOM).
+
+```csv
+TÍTULO,Autores
+"Café, Lua Azul",Lia Exemplo
+```
+
+The suggested mapping uses `TÍTULO` for the title and `Autores` for the author. The quotes keep the comma in the title `Café, Lua Azul`.
+
+- If you get an encoding error, reopen the file in your spreadsheet editor using its original encoding (for example, Windows-1252) and save it as UTF-8.
+- If `Título;Autor` appears as one column, export the file again with commas instead of semicolons or tabs. Mapping can select existing columns but cannot split one column into the two required fields.
+
 Select a saved batch in **Recent imports** to export a Goodreads-compatible CSV using the Windows save dialog. Mapped reviews are excluded by default and included only after you check the opt-in box. Private notes are never imported or exported. To avoid mixing data, the same source and exact file cannot be reimported with a different mapping; the previous batch is kept. CSV exchange does not yet match imported rows to Hardcover or Calibre editions or synchronize changes automatically.
 
 A successful sync status in the app means it queried Hardcover. It does not prove the Kindle uploaded progress; confirm that on Hardcover.

@@ -14,6 +14,8 @@ from koreader_ecosystem.platform_csv import (
     parse_reading_csv,
 )
 
+_PORTUGUESE_CSV = 'TÍTULO,Autores\r\n"Café, Lua Azul",Lia Exemplo\r\n'
+
 
 def test_parses_mapped_goodreads_fields_and_discards_unmapped_values() -> None:
     content = (
@@ -48,6 +50,51 @@ def test_parses_mapped_goodreads_fields_and_discards_unmapped_values() -> None:
     assert record.source_fields["Personal Field"] == ""
     assert "custom-value" not in repr(asdict(record))
     assert preview.issues == ()
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig"])
+def test_maps_accented_utf8_headers_with_or_without_bom(encoding: str) -> None:
+    content = _PORTUGUESE_CSV.encode(encoding)
+
+    draft = inspect_reading_csv(content, source="maratona")
+
+    assert draft.headers == ("TÍTULO", "Autores")
+    assert draft.suggested_mapping["title"] == "TÍTULO"
+    assert draft.suggested_mapping["author"] == "Autores"
+
+    preview = parse_reading_csv(content, source="maratona", column_mapping=draft.suggested_mapping)
+
+    assert len(preview.records) == 1
+    assert preview.records[0].title == "Café, Lua Azul"
+    assert preview.records[0].authors == ("Lia Exemplo",)
+    assert preview.issues == ()
+
+
+def test_rejects_windows_1252_accents_before_mapping() -> None:
+    content = _PORTUGUESE_CSV.encode("cp1252")
+
+    for read_csv in (inspect_reading_csv, parse_reading_csv):
+        with pytest.raises(ReadingCsvError) as error:
+            read_csv(content, source="maratona")
+
+        assert error.value.reason_code == "invalid_encoding"
+
+
+@pytest.mark.parametrize("delimiter", [";", "\t"])
+def test_does_not_split_semicolon_or_tab_separated_headers(delimiter: str) -> None:
+    header = f"Título{delimiter}Autor"
+    content = f"{header}\nLua Azul{delimiter}Lia Exemplo\n".encode()
+
+    draft = inspect_reading_csv(content, source="maratona")
+
+    assert draft.headers == (header,)
+    assert draft.suggested_mapping["title"] is None
+    assert draft.suggested_mapping["author"] is None
+
+    with pytest.raises(ReadingCsvError) as error:
+        parse_reading_csv(content, source="maratona")
+
+    assert error.value.reason_code == "missing_required_columns"
 
 
 def test_inspects_alternate_portuguese_headers_and_suggests_only_header_names() -> None:
