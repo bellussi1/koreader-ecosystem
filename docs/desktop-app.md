@@ -30,6 +30,18 @@ Em **Kindle e sincronização**, o aplicativo mostra a última consulta bem-suce
 
 Na **Biblioteca**, escolha **Histórico CSV**, selecione Goodreads, StoryGraph ou Maratona como origem e escolha um CSV. Confira o mapeamento sugerido (título e autor são obrigatórios), ajuste os cabeçalhos e clique em **Pré-visualizar com estas colunas**. Resenhas ficam desmarcadas por padrão; mapeie essa coluna explicitamente se quiser importá-las. Só valores das colunas mapeadas são guardados; colunas ignoradas e notas privadas são descartadas. Revise contagens, avisos e livros antes de confirmar. As importações confirmadas ficam no banco local e não atualizam o Hardcover nem o Calibre.
 
+Para testar, salve estas duas linhas como CSV separado por vírgulas em UTF-8, com ou sem marca de ordem de bytes (BOM).
+
+```csv
+TÍTULO,Autores
+"Café, Lua Azul",Lia Exemplo
+```
+
+O mapeamento sugere `TÍTULO` para o título e `Autores` para o autor. As aspas mantêm a vírgula no título `Café, Lua Azul`.
+
+- Se houver um erro de codificação, reabra o arquivo no editor de planilhas com a codificação original (por exemplo, Windows-1252) e salve-o em UTF-8.
+- Se `Título;Autor` aparecer em uma única coluna, exporte o arquivo novamente usando vírgulas em vez de ponto e vírgula ou tabulação. O mapeamento permite selecionar colunas existentes, mas não separa uma coluna nos dois campos obrigatórios.
+
 Selecione um lote em **Importações recentes** para exportar um CSV compatível com Goodreads pela janela de salvamento do Windows. Resenhas que você mapeou ficam de fora por padrão e só entram se você marcar a opção. Notas privadas nunca são importadas nem exportadas. Para evitar misturar dados, o mesmo arquivo e origem não podem ser reimportados com outro mapeamento; o lote anterior é mantido. A troca CSV ainda não associa as linhas às edições do Hardcover/Calibre nem sincroniza alterações automaticamente.
 
 ### Limites de chamadas do Hardcover
