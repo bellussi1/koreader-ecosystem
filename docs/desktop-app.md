@@ -12,6 +12,7 @@ Este guia descreve a versão Electron **0.3.8**. Consulte a [página de Releases
 ## Biblioteca Calibre
 
 - A estante **Calibre** mostra os livros da biblioteca local, com capas, formatos, série, ISBN, busca e ordenação.
+- Use Tab para chegar a **Ordenar estante** e as setas para escolher um campo. Pressione Tab e depois a barra de espaço para inverter a ordem. Use Tab para chegar a **Filtros** e pressione Enter para abrir o painel. Ao selecionar **Limpar**, o painel fecha e o foco volta para **Filtros**.
 - **Adicionar livro** abre a janela de arquivos do Windows. Escolha um arquivo; revise o título, autor e possíveis duplicatas. Selecione **Anexar formato** para um registro candidato ou **Criar livro separado** para criar outro registro. A decisão nunca é automática. A versão atual adiciona um arquivo por vez.
 - **Editar** abre os campos bibliográficos cobertos: título, autores, série, editora, data, idiomas, tags, avaliação, identificadores, capa e campos personalizados de valor único compatíveis. O app faz backup, grava pelo `calibredb` e relê o catálogo. Campos personalizados múltiplos/calculados e comentários não fazem parte do editor. As alterações não mudam a edição ou o status no Hardcover.
 - Para alterar tags de vários livros, selecione os registros, revise a lista e as tags e confirme o backup antes da aplicação. A releitura do catálogo confere os resultados.

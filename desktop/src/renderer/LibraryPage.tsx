@@ -561,7 +561,10 @@ export function LibraryPage({
     } else {
       setHardcoverFilters({ format: "all", rating: "all", digitalOnly: false });
     }
-    if (filterDetailsRef.current) filterDetailsRef.current.open = false;
+    if (filterDetailsRef.current) {
+      filterDetailsRef.current.open = false;
+      filterDetailsRef.current.querySelector("summary")?.focus();
+    }
   }
 
   function renderPagination(position: "topo" | "inferior") {
@@ -711,17 +714,17 @@ export function LibraryPage({
               </div>
               {shelf === "calibre" ? (
                 <div className="filter-fields">
-                  <label className="filter-field"><span>{tx("Formato")}</span><UiSelect value={calibreFilters.format} onChange={(event) => setCalibreFilters((current) => ({ ...current, format: event.currentTarget.value }))}><option value="all">{tx("Todos")}</option>{calibreFacetOptions.formats.map((format) => <option key={format} value={format}>{format}</option>)}</UiSelect></label>
-                  <label className="filter-field"><span>{tx("Idioma")}</span><UiSelect value={calibreFilters.language} onChange={(event) => setCalibreFilters((current) => ({ ...current, language: event.currentTarget.value }))}><option value="all">{tx("Todos")}</option>{calibreFacetOptions.languages.map((language) => <option key={language} value={language}>{displayLanguage(language)}</option>)}</UiSelect></label>
-                  <label className="filter-field"><span>{tx("Série")}</span><UiSelect value={calibreFilters.series} onChange={(event) => setCalibreFilters((current) => ({ ...current, series: event.currentTarget.value }))}><option value="all">{tx("Todas")}</option>{calibreFacetOptions.series.map((series) => <option key={series} value={series}>{series}</option>)}</UiSelect></label>
-                  <label className="filter-field"><span>{tx("Editora")}</span><UiSelect value={calibreFilters.publisher} onChange={(event) => setCalibreFilters((current) => ({ ...current, publisher: event.currentTarget.value }))}><option value="all">{tx("Todas")}</option>{calibreFacetOptions.publishers.map((publisher) => <option key={publisher} value={publisher}>{publisher}</option>)}</UiSelect></label>
-                  <label className="filter-field"><span>{tx("Tag")}</span><UiSelect value={calibreFilters.tag} onChange={(event) => setCalibreFilters((current) => ({ ...current, tag: event.currentTarget.value }))}><option value="all">{tx("Todas")}</option>{calibreFacetOptions.tags.map((tag) => <option key={tag} value={tag}>{tag}</option>)}</UiSelect></label>
+                  <label className="filter-field"><span>{tx("Formato")}</span><UiSelect value={calibreFilters.format} onChange={({ currentTarget: { value } }) => setCalibreFilters((current) => ({ ...current, format: value }))}><option value="all">{tx("Todos")}</option>{calibreFacetOptions.formats.map((format) => <option key={format} value={format}>{format}</option>)}</UiSelect></label>
+                  <label className="filter-field"><span>{tx("Idioma")}</span><UiSelect value={calibreFilters.language} onChange={({ currentTarget: { value } }) => setCalibreFilters((current) => ({ ...current, language: value }))}><option value="all">{tx("Todos")}</option>{calibreFacetOptions.languages.map((language) => <option key={language} value={language}>{displayLanguage(language)}</option>)}</UiSelect></label>
+                  <label className="filter-field"><span>{tx("Série")}</span><UiSelect value={calibreFilters.series} onChange={({ currentTarget: { value } }) => setCalibreFilters((current) => ({ ...current, series: value }))}><option value="all">{tx("Todas")}</option>{calibreFacetOptions.series.map((series) => <option key={series} value={series}>{series}</option>)}</UiSelect></label>
+                  <label className="filter-field"><span>{tx("Editora")}</span><UiSelect value={calibreFilters.publisher} onChange={({ currentTarget: { value } }) => setCalibreFilters((current) => ({ ...current, publisher: value }))}><option value="all">{tx("Todas")}</option>{calibreFacetOptions.publishers.map((publisher) => <option key={publisher} value={publisher}>{publisher}</option>)}</UiSelect></label>
+                  <label className="filter-field"><span>{tx("Tag")}</span><UiSelect value={calibreFilters.tag} onChange={({ currentTarget: { value } }) => setCalibreFilters((current) => ({ ...current, tag: value }))}><option value="all">{tx("Todas")}</option>{calibreFacetOptions.tags.map((tag) => <option key={tag} value={tag}>{tag}</option>)}</UiSelect></label>
                 </div>
               ) : (
                 <div className="filter-fields">
-                  <label className="edition-filter filter-edition-option"><UiInput type="checkbox" checked={hardcoverFilters.digitalOnly} onChange={(event) => setHardcoverFilters((current) => ({ ...current, digitalOnly: event.currentTarget.checked }))} /><span>{tx("Somente eBook / Kindle")}</span></label>
-                  <label className="filter-field"><span>{tx("Formato da edição")}</span><UiSelect value={hardcoverFilters.format} onChange={(event) => setHardcoverFilters((current) => ({ ...current, format: event.currentTarget.value }))}><option value="all">{tx("Todos")}</option>{hardcoverFormatOptions.map((format) => <option key={format} value={format}>{format}</option>)}</UiSelect></label>
-                  <label className="filter-field"><span>{tx("Avaliação")}</span><UiSelect value={hardcoverFilters.rating} onChange={(event) => setHardcoverFilters((current) => ({ ...current, rating: event.currentTarget.value as RatingFilter }))}><option value="all">{tx("Com ou sem avaliação")}</option><option value="rated">{tx("Avaliados")}</option><option value="unrated">{tx("Sem avaliação")}</option></UiSelect></label>
+                  <label className="edition-filter filter-edition-option"><UiInput type="checkbox" checked={hardcoverFilters.digitalOnly} onChange={({ currentTarget: { checked } }) => setHardcoverFilters((current) => ({ ...current, digitalOnly: checked }))} /><span>{tx("Somente eBook / Kindle")}</span></label>
+                  <label className="filter-field"><span>{tx("Formato da edição")}</span><UiSelect value={hardcoverFilters.format} onChange={({ currentTarget: { value } }) => setHardcoverFilters((current) => ({ ...current, format: value }))}><option value="all">{tx("Todos")}</option>{hardcoverFormatOptions.map((format) => <option key={format} value={format}>{format}</option>)}</UiSelect></label>
+                  <label className="filter-field"><span>{tx("Avaliação")}</span><UiSelect value={hardcoverFilters.rating} onChange={({ currentTarget: { value } }) => setHardcoverFilters((current) => ({ ...current, rating: value as RatingFilter }))}><option value="all">{tx("Com ou sem avaliação")}</option><option value="rated">{tx("Avaliados")}</option><option value="unrated">{tx("Sem avaliação")}</option></UiSelect></label>
                   <p className="filter-panel-hint">{tx("As estantes e avaliações são lidas do Hardcover; nenhum status será alterado.")}</p>
                 </div>
               )}

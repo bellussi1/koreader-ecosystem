@@ -16,6 +16,8 @@ This guide describes the Electron app in version `0.3.8`. The interface supports
 
 The **Library → Calibre** shelf shows books from the local Calibre library, including covers, formats, series, and ISBNs. Search and sort the catalog.
 
+Use Tab to reach **Sort shelf**, then use the arrow keys to choose a field. Press Tab and Space to reverse the order. Tab to **Filters** and press Enter to open the panel. Choosing **Clear** closes the panel and returns focus to **Filters**.
+
 - Choose **Add book** to select one file. Review possible duplicates and explicitly choose whether to attach the format to an existing record or create a separate record.
 - Choose **Edit** to change supported fields: title, authors, series, publisher, date, language, tags, rating, identifiers, cover, and eligible single-value custom fields. The app creates a backup, writes through the Calibre CLI, and rereads the catalog. Multi-value/calculated fields and comments are not part of the editor.
 - Select several books to review and apply batch tag changes after a verified backup. The app rereads the catalog afterward.

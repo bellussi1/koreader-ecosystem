@@ -1089,11 +1089,12 @@ button { color: inherit; }
 
 @media (max-width: 760px) {
   .library-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  .library-toolbar-actions { grid-column: 1 / -1; }
+  .library-toolbar-actions { position: relative; grid-column: 1 / -1; }
   .library-toolbar > .search-field { grid-column: 1 / -1; }
   .library-pagination { align-items: flex-start; flex-direction: column; }
   .library-pagination-controls { width: 100%; justify-content: space-between; }
-  .toolbar-filter-panel { width: min(360px, calc(100vw - 32px)); }
+  .toolbar-filter { position: static; }
+  .toolbar-filter-panel { left: 50%; max-width: 100%; transform: translateX(-50%); }
 }
 
 @media (max-width: 520px) {
@@ -1107,7 +1108,6 @@ button { color: inherit; }
   .library-toolbar .search-field kbd { display: none; }
   .filter-fields { grid-template-columns: minmax(0, 1fr); }
   .filter-edition-option, .filter-panel-hint { grid-column: 1; }
-  .toolbar-filter-panel { left: auto; right: 0; }
   .catalog-book-card-shelf .book-card-actions { gap: 3px; }
   .catalog-book-card-shelf .book-action-button { height: 32px; min-height: 32px; max-height: 32px; }
 }
